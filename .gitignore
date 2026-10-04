@@ -1,0 +1,15 @@
+.env/
+.tools/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+results/
+native/codec/target/
+.ruff_cache/
+build/
+dist/
+.venv/
+.DS_Store
+*.npz
+*.cfile
+*.iq

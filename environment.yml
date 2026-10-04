@@ -1,0 +1,20 @@
+name: lorawan-lab
+channels:
+  - tapparelj
+  - conda-forge
+dependencies:
+  - python=3.11
+  - gnuradio-core=3.10.11
+  - gnuradio-grc=3.10.11
+  - gnuradio-qtgui=3.10.11
+  # Qt 5 Qwt builds for osx-arm64 / linux-64. Newer Qt 6 builds crash GR 3.10's GUI.
+  - qwt=6.3.0=^(h4ff56cd|h7c222af)_0$
+  - gnuradio-lora_sdr=0.0.0.20260105.dev+gfbbf6ea66
+  - numpy
+  - cryptography
+  - pytest
+  - pip
+  - rust>=1.88
+  - cmake
+  - ninja
+  - pybind11=2.13

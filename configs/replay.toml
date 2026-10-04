@@ -1,0 +1,4 @@
+[sdr]
+backend = "file"
+# Relative to this TOML file. RF settings are read from the recording itself.
+path = "../results/capture.npz"

@@ -1,0 +1,52 @@
+category: '[LoRaWAN Gateway]'
+flags:
+- python
+file_format: 1
+id: lwg_lora_tx
+label: LoRa TX
+parameters:
+- id: frequency
+  label: RF frequency (Hz)
+  dtype: int
+  default: '433175000'
+- id: sf
+  label: Spreading factor
+  dtype: int
+  default: '7'
+- id: mode
+  label: Packet mode
+  dtype: enum
+  default: '''uplink'''
+  options:
+  - '''uplink'''
+  - '''downlink'''
+  - '''beacon'''
+  option_labels:
+  - Uplink
+  - Downlink
+  - Class B beacon
+inputs:
+- domain: message
+  id: in
+outputs:
+- domain: stream
+  dtype: complex
+templates:
+  imports: 'from lorawan_gateway.grc.runtime import radio_profile
+
+    from lorawan_gateway.phy import LoRaTx'
+  make: LoRaTx(radio_profile(frequency=${frequency}, sf=${sf}, mode=${mode}))
+asserts:
+- ${ 7 <= sf <= 12 }
+- ${ mode != 'beacon' or sf == 9 }
+- ${ frequency > 0 }
+documentation: 'Shared project PHY: BW125, CR4/5, sync word 0x34, 500 ksps.
+
+  SF/mode/frequency are constructor settings: stop and restart after changing them.
+
+  TX input is a PMT symbol containing hexadecimal bytes, e.g. pmt.intern("486900ff"). Use an even-length
+  hex string representing 1..255 bytes (exactly 17 for beacon mode). This block emits bursts including
+  trailing silence, not a continuously clocked hardware TX stream. Keep the message interval longer than
+  the burst duration.
+
+  '

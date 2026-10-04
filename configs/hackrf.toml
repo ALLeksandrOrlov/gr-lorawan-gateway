@@ -1,0 +1,11 @@
+# RX capture example, not a verified timed-TX gateway configuration.
+[sdr]
+backend = "soapy"
+sample_rate = 8000000
+center_frequency = 433920000
+channel = 0
+# gain = 20.0  # Optional overall gain; confirm the device's supported settings.
+
+[sdr.device_args]
+driver = "hackrf"
+# serial = "..."  # Use the value reported by `lorawan-gateway devices`.

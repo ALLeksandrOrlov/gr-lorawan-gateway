@@ -1,0 +1,213 @@
+options:
+  parameters:
+    id: lora_channel
+    title: LoRa PHY channel laboratory
+    author: LoRaWAN Gateway contributors
+    generate_options: qt_gui
+    output_language: python
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: prompt
+    catch_exceptions: 'True'
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: samp_rate
+  id: variable
+  parameters:
+    value: '500000'
+  states:
+    coordinate:
+    - 200
+    - 16
+    rotation: 0
+    state: enabled
+- name: frequency
+  id: variable
+  parameters:
+    value: '433175000'
+  states:
+    coordinate:
+    - 400
+    - 16
+    rotation: 0
+    state: enabled
+- name: sf
+  id: variable
+  parameters:
+    value: '7'
+  states:
+    coordinate:
+    - 600
+    - 16
+    rotation: 0
+    state: enabled
+- name: payload_hex
+  id: variable
+  parameters:
+    value: '''48656c6c6f2047524300ff'''
+  states:
+    coordinate:
+    - 760
+    - 16
+    rotation: 0
+    state: enabled
+- name: noise_voltage
+  id: variable_qtgui_range
+  parameters:
+    label: Noise amplitude
+    rangeType: float
+    value: '0.0'
+    start: '0.0'
+    stop: '1.0'
+    step: '0.01'
+    widget: counter_slider
+    gui_hint: 0,0,1,2
+  states:
+    coordinate:
+    - 200
+    - 112
+    rotation: 0
+    state: enabled
+- name: frequency_offset_hz
+  id: variable_qtgui_range
+  parameters:
+    label: Frequency offset (Hz)
+    rangeType: float
+    value: '0.0'
+    start: '-3000'
+    stop: '3000'
+    step: '25'
+    widget: counter_slider
+    gui_hint: 1,0,1,2
+  states:
+    coordinate:
+    - 560
+    - 112
+    rotation: 0
+    state: enabled
+- name: packet_source
+  id: blocks_message_strobe
+  parameters:
+    msg: pmt.intern(payload_hex)
+    period: '2000'
+  states:
+    coordinate:
+    - 16
+    - 288
+    rotation: 0
+    state: enabled
+- name: lora_tx
+  id: lwg_lora_tx
+  parameters:
+    frequency: frequency
+    sf: sf
+    mode: '''uplink'''
+  states:
+    coordinate:
+    - 256
+    - 288
+    rotation: 0
+    state: enabled
+- name: channel
+  id: channels_channel_model
+  parameters:
+    noise_voltage: noise_voltage
+    freq_offset: frequency_offset_hz/samp_rate
+    epsilon: '1.0'
+    taps: '[1+0j]'
+    seed: '1'
+    block_tags: 'True'
+  states:
+    coordinate:
+    - 496
+    - 288
+    rotation: 0
+    state: enabled
+- name: throttle
+  id: blocks_throttle2
+  parameters:
+    type: complex
+    samples_per_second: samp_rate
+    ignoretag: 'True'
+  states:
+    coordinate:
+    - 744
+    - 288
+    rotation: 0
+    state: enabled
+- name: lora_rx
+  id: lwg_lora_rx
+  parameters:
+    frequency: frequency
+    sf: sf
+    mode: '''uplink'''
+  states:
+    coordinate:
+    - 976
+    - 288
+    rotation: 0
+    state: enabled
+- name: received_packets
+  id: blocks_message_debug
+  parameters:
+    en_uvec: 'True'
+  states:
+    coordinate:
+    - 1216
+    - 288
+    rotation: 0
+    state: enabled
+- name: spectrum
+  id: qtgui_sink_x
+  parameters:
+    type: complex
+    fftsize: '2048'
+    wintype: window.WIN_BLACKMAN_hARRIS
+    bw: samp_rate
+    plotfreq: 'True'
+    plotwaterfall: 'True'
+    plottime: 'True'
+    plotconst: 'False'
+    showrf: 'True'
+    gui_hint: 2,0,1,2
+    fc: frequency
+    name: 'LoRa channel: spectrum / waterfall / IQ'
+  states:
+    coordinate:
+    - 752
+    - 464
+    rotation: 0
+    state: enabled
+connections:
+- - packet_source
+  - strobe
+  - lora_tx
+  - in
+- - lora_tx
+  - '0'
+  - channel
+  - '0'
+- - channel
+  - '0'
+  - throttle
+  - '0'
+- - throttle
+  - '0'
+  - lora_rx
+  - '0'
+- - throttle
+  - '0'
+  - spectrum
+  - '0'
+- - lora_rx
+  - out
+  - received_packets
+  - print
+metadata:
+  file_format: 1
+  grc_version: 3.10.11.0

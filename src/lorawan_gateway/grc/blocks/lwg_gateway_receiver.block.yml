@@ -1,0 +1,36 @@
+category: '[LoRaWAN Gateway]'
+flags:
+- python
+file_format: 1
+id: lwg_gateway_receiver
+label: LoRaWAN Gateway Receiver
+parameters:
+- id: center_frequency
+  label: Input center (Hz)
+  dtype: real
+  default: '433920000'
+- id: frequencies
+  label: Channel frequencies (Hz)
+  dtype: int_vector
+  default: '[433175000, 433375000, 433575000]'
+- id: spreading_factors
+  label: Spreading factors
+  dtype: int_vector
+  default: '[7, 8, 9, 10, 11, 12]'
+inputs:
+- domain: stream
+  dtype: complex
+outputs:
+- domain: message
+  id: out
+templates:
+  imports: from lorawan_gateway.phy import GatewayReceiver
+  make: GatewayReceiver(frequencies=${frequencies}, spreading_factors=${spreading_factors}, center_frequency=${center_frequency})
+asserts:
+- ${ len(frequencies) > 0 }
+- ${ len(spreading_factors) > 0 }
+- ${ all(7 <= sf <= 12 for sf in spreading_factors) }
+documentation: 'The exact receiver used by the Python laboratory. Input: complex IQ at 2 Msps. Three default
+  EU433 channels with SF7..12 searched independently. Output: binary PDU with frequency, sf, bandwidth.
+  RF frequency must match the source or recording. No packet RF timestamps, server, or LoRaWAN keys. Restart
+  after changing parameters.'

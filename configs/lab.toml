@@ -1,0 +1,5 @@
+# The default laboratory: no hardware is opened.
+[lab]
+noise_voltage = 0.0
+frequency_offset_hz = 0.0
+seed = 1

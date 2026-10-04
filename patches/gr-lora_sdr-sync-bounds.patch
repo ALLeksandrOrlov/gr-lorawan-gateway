@@ -1,0 +1,25 @@
+--- a/lib/frame_sync_impl.cc
++++ b/lib/frame_sync_impl.cc
+@@ -694,6 +694,22 @@
+                     net_ids_samp_dec.resize(2 * m_number_of_bins, 0);
+                     // start_off gives the offset in the net_id_samp vector required to be aligned in time (CFOint is equivalent to STOint since upchirp_val was forced to 0)
+                     int start_off = (int)m_os_factor / 2 - (my_roundf(m_sto_frac * m_os_factor)) + m_os_factor * (.25 * m_number_of_bins + m_cfo_int);
++                    // A false lock on an adjacent-channel signal may imply a CFO
++                    // beyond the stored sync-word window. Reject it before signed
++                    // start_off is promoted to unsigned in the indexing below.
++                    const int64_t last_off = static_cast<int64_t>(start_off) +
++                        (static_cast<int64_t>(m_number_of_bins) * 2 - 1) * m_os_factor;
++                    if (start_off < 0 || last_off >= static_cast<int64_t>(net_id_samp.size()))
++                    {
++                        m_state = DETECT;
++                        symbol_cnt = 1;
++                        bin_idx = -1;
++                        k_hat = 0;
++                        m_sto_frac = 0;
++                        items_to_consume = m_samples_per_symbol;
++                        items_to_output = 0;
++                        break;
++                    }
+                     for (uint32_t i = 0; i < m_number_of_bins * 2; i++)
+                     {
+                         net_ids_samp_dec[i] = net_id_samp[start_off + i * m_os_factor];
