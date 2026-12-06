@@ -1,47 +1,48 @@
 # gr-lorawan-gateway
 
-## 1. О проекте
+## 1. About the project
 
-Программная реализация LoRaWAN-шлюза на HackRF One. Проект позволяет собрать
-учебный стенд для изучения LoRaWAN, используя компьютер и HackRF вместо покупки
-специализированного шлюза. Шлюз принимает сообщения датчиков, передаёт их
-сетевому серверу и отправляет ответы сервера обратно в эфир.
+A software implementation of a LoRaWAN gateway using HackRF One. The project
+lets you build a learning setup with a computer and a HackRF instead of buying
+a dedicated gateway. It receives sensor messages, forwards them to a network
+server, and transmits the server's responses back over the air.
 
-HackRF преобразует радиосигнал в цифровые отсчёты. GNU Radio разделяет их
-по частотным каналам, а блоки библиотеки `gr-lora_sdr` демодулируют пакеты LoRa.
-Радиотракт описан схемами GNU Radio Companion (GRC), из которых при запуске
-генерируется исполняемый код. Управляющая часть на Python пересылает пакеты
-по протоколу Semtech UDP и планирует передачу ответов. Для работы с сетевым
-сервером ChirpStack используется Gateway Bridge — посредник между этим
-протоколом и сервером. Ответ проходит обратный путь через GNU Radio и HackRF.
+HackRF converts the radio signal into digital samples. GNU Radio separates
+these samples into frequency channels, and blocks from `gr-lora_sdr` demodulate
+the LoRa packets. The radio processing chain is defined in GNU Radio Companion
+(GRC) flowgraphs, which are compiled into executable code at startup. The Python
+control layer forwards packets using the Semtech UDP protocol and schedules
+responses. ChirpStack Gateway Bridge connects this protocol to the ChirpStack
+network server. Responses follow the reverse path through GNU Radio and HackRF.
 
-**Шлюз принимает только два частотных канала: 868,9 и 869,1 МГц, полоса
-125 кГц, регион RU864.** На каждом канале работают шесть ветвей приёма для
-SF7–SF12. SF — параметр модуляции LoRa, определяющий длительность символа.
+**The gateway receives only two frequency channels: 868.9 and 869.1 MHz,
+with 125 kHz bandwidth, in the RU864 region.** Each channel has six receive
+branches for SF7–SF12. SF, or spreading factor, is a LoRa modulation parameter
+that determines symbol duration.
 
-Далее соберём стенд с одним шлюзом и двумя датчиками: запустим шлюз в Docker,
-развернём сервер ChirpStack, зарегистрируем оба устройства и настроим их
-подключение к сети. Затем проверим обмен сообщениями и откроем графики
-температуры каждого датчика в интерфейсе ChirpStack.
+The instructions below build a setup with one gateway and two sensors: deploy
+the gateway in Docker, start ChirpStack, register both devices, and connect them
+to the network. Then verify message exchange and view each sensor's temperature
+chart in ChirpStack.
 
-## 2. Развёртывание шлюза
+## 2. Deploying the gateway
 
-Нужен компьютер с **Linux, Git, Docker Engine и Docker Compose**, а также
-**HackRF One с антенной на 868–869 МГц**. Команды ниже предполагают, что Docker
-доступен текущему пользователю. Проверьте это перед началом:
+You need a computer with **Linux, Git, Docker Engine, and Docker Compose**, plus
+a **HackRF One with an antenna for 868–869 MHz**. The commands below assume your
+user account can access Docker. Check this first:
 
 ```sh
 docker info
 docker compose version
 ```
 
-Шлюз скачивается готовым образом для `linux/amd64` или `linux/arm64`, без
-авторизации и локальной сборки. GNU Radio, драйвер HackRF и Python уже входят
-в образ. Инструкция рассчитана на прямое USB-подключение к Linux;
-Docker Desktop и USB/IP здесь не рассматриваются.
+The gateway is available as a prebuilt image for `linux/amd64` and `linux/arm64`.
+No registry login or local build is required. GNU Radio, the HackRF driver, and
+Python are included in the image. These instructions assume a direct USB
+connection to Linux; Docker Desktop and USB/IP are outside their scope.
 
-Подключите антенну и HackRF к компьютеру. Закройте другие программы,
-использующие HackRF, затем выполните:
+Attach the antenna and connect HackRF to the computer. Close any other software
+using HackRF, then run:
 
 ```sh
 git clone https://github.com/ALLeksandrOrlov/gr-lorawan-gateway.git
@@ -51,28 +52,29 @@ docker compose -f deployment/gateway/compose.yaml up -d
 docker compose -f deployment/gateway/compose.yaml logs -f gateway
 ```
 
-Дождитесь сообщения `gateway_ready`: радиотракт запущен. Нажмите Ctrl+C,
-чтобы выйти из просмотра журнала; контейнер продолжит работу. До запуска
-сервера сообщения `network_unavailable` и `ack_timeout` ожидаемы:
-шлюзу ещё некому отвечать. После следующего шага появятся подтверждения связи.
+Wait for `gateway_ready`, which means the radio processing chain is running.
+Press Ctrl+C to stop following the log; the container will keep running.
+Until the server is started, `network_unavailable` and `ack_timeout` messages
+are expected: there is no server to respond yet. Connection acknowledgements
+will appear after the server setup below.
 
-**Все дальнейшие команды выполняются из каталога `gr-lorawan-gateway`.**
-Настройки для первого запуска менять не нужно. Они находятся
-в [configs/gateway.toml](configs/gateway.toml): идентификатор шлюза
-`a84041ffff000001`, адрес сервера `127.0.0.1:1700`. После редактирования файла
-примените настройки командой:
+**Run all remaining commands from the `gr-lorawan-gateway` directory.**
+The defaults are ready for the first run. They are defined in
+[configs/gateway.toml](configs/gateway.toml): gateway ID `a84041ffff000001`
+and server address `127.0.0.1:1700`. After editing this file, apply the settings
+with:
 
 ```sh
 docker compose -f deployment/gateway/compose.yaml restart gateway
 ```
 
-Контейнер получает доступ к `/dev/bus/usb`, то есть ко всем USB-устройствам
-хоста; драйвер сам находит HackRF.
+The container receives access to `/dev/bus/usb`, exposing all USB devices on
+the host. The driver discovers HackRF automatically.
 
 <details>
-<summary>Если шлюз не запускается</summary>
+<summary>If the gateway does not start</summary>
 
-Проверьте доступ к HackRF утилитой из образа, предварительно остановив шлюз:
+Stop the gateway and check access to HackRF using the utility in the image:
 
 ```sh
 docker compose -f deployment/gateway/compose.yaml stop gateway
@@ -80,12 +82,11 @@ docker compose -f deployment/gateway/compose.yaml run --rm --no-deps \
   --entrypoint hackrf_info gateway
 ```
 
-Если устройство занято, закройте другие SDR-программы. Проверьте также
-`lsmod | grep '^hackrf'`: загруженный Linux-модуль `hackrf` может занимать
-USB-интерфейс. В таком случае выполните `sudo modprobe -r hackrf`
-и повторите проверку.
+If the device is busy, close other SDR applications. Also check
+`lsmod | grep '^hackrf'`: the Linux `hackrf` kernel module may be holding the
+USB interface. If it is loaded, run `sudo modprobe -r hackrf` and check again.
 
-После устранения проблемы или переподключения USB пересоздайте контейнер:
+After resolving the problem or reconnecting USB, recreate the container:
 
 ```sh
 docker compose -f deployment/gateway/compose.yaml up -d --force-recreate gateway
@@ -93,17 +94,18 @@ docker compose -f deployment/gateway/compose.yaml up -d --force-recreate gateway
 
 </details>
 
-## 3. Проверка шлюза
+## 3. Testing the gateway
 
-Для проверки нужны сетевой сервер LoRaWAN и два датчика температуры.
-Ниже развернём ChirpStack на том же компьютере, зарегистрируем шлюз
-и подключим оба датчика.
-ChirpStack обрабатывает подключение устройств и предоставляет принятые данные
-приложению; сам шлюз только переносит радиопакеты между устройствами и сервером.
+To test the gateway, you need a LoRaWAN network server and two temperature
+sensors. The following steps deploy ChirpStack on the same computer, register
+the gateway, and connect both sensors. ChirpStack handles device activation
+and makes received data available to applications; the gateway transports
+radio packets between the devices and the server.
 
-### 3.1. Развёртывание ChirpStack
+### 3.1. Deploying ChirpStack
 
-Сначала создайте файл с паролем базы данных и секретом для подписи токенов API:
+First, create a file containing the database password and the secret used
+to sign API tokens:
 
 ```sh
 mkdir -p results/network
@@ -113,9 +115,9 @@ docker run --rm --user "$(id -u):$(id -g)" \
   network --state-directory /state init
 ```
 
-Команда сохраняет настройки в `results/network/stack.env`; повторный запуск
-не меняет существующие значения. Сохраните этот файл для дальнейшей работы.
-Теперь запустите сервер:
+This saves the settings in `results/network/stack.env`. Running the command
+again does not change existing values. Keep this file for subsequent runs.
+Now start the server:
 
 ```sh
 docker compose --env-file results/network/stack.env \
@@ -125,176 +127,177 @@ docker compose --env-file results/network/stack.env \
   -f deployment/chirpstack/compose.yaml ps
 ```
 
-Compose скачает официальные образы и запустит пять служб: ChirpStack,
-Gateway Bridge, PostgreSQL, Redis и MQTT-брокер Mosquitto. Дождитесь, пока
-все контейнеры будут запущены, а PostgreSQL и Redis получат статус `healthy`.
-Данные сохраняются в Docker volumes между перезапусками.
+Compose downloads the official images and starts five services: ChirpStack,
+Gateway Bridge, PostgreSQL, Redis, and the Mosquitto MQTT broker. Wait until
+all containers are running and PostgreSQL and Redis report `healthy`.
+Data is stored in Docker volumes and survives restarts.
 
-На этом же компьютере откройте [http://127.0.0.1:18080](http://127.0.0.1:18080).
-Начальные логин и пароль — `admin` / `admin`; смените пароль в профиле.
-Затем в интерфейсе:
+On the same computer, open [http://127.0.0.1:18080](http://127.0.0.1:18080).
+The initial username and password are `admin` / `admin`; change the password
+in your user profile. Then use the web interface:
 
-1. В **Network Server → Tenants → Add tenant** создайте группу, например `lab`.
-   Включите **Tenant can have gateways** и сохраните через **Submit**.
-2. Внутри неё откройте **Gateways** и добавьте шлюз с именем `hackrf`,
-   Gateway ID `a84041ffff000001`; остальные поля оставьте по умолчанию.
-3. Дождитесь поступления статистики: шлюз должен стать **Online**, в списке
-   появятся регион **RU864** и его конфигурация **ru864**. Отдельно выбирать
-   регион в форме шлюза не нужно. События `pull_ack` в журнале шлюза
-   подтверждают связь с Gateway Bridge.
+1. Under **Network Server → Tenants → Add tenant**, create a tenant named
+   `lab`, for example. Enable **Tenant can have gateways** and click **Submit**.
+2. Within that tenant, open **Gateways** and add a gateway named `hackrf`
+   with Gateway ID `a84041ffff000001`. Leave the other fields at their defaults.
+3. Wait for gateway statistics to arrive. The gateway should become **Online**,
+   with region **RU864** and region configuration **ru864** shown in the list.
+   You do not need to select a region in the gateway form. The `pull_ack` events
+   in the gateway log confirm communication with Gateway Bridge.
 
-### 3.2. Подключение двух датчиков
+### 3.2. Connecting two sensors
 
-Используйте **два LoRaWAN-датчика температуры Class A, RU864, с активацией
-OTAA** — подключением к сети через обмен запросом и ответом. Для каждого
-датчика подготовьте DevEUI (идентификатор устройства), ключ AppKey, версию
-LoRaWAN и ревизию региональных параметров из документации производителя.
-На нашем стенде проверена LoRaWAN 1.0.4; для устройства другой версии
-профиль должен соответствовать его документации.
-LoRaWAN 1.1 требует также NwkKey и отдельной проверки совместимости.
+Use **two Class A LoRaWAN temperature sensors for RU864 with OTAA activation**.
+OTAA connects a device to the network through a join request and response.
+For each sensor, obtain its DevEUI (device identifier), AppKey, LoRaWAN version,
+and regional parameters revision from the manufacturer's documentation.
+The setup has been tested with LoRaWAN 1.0.4; a device using another version
+needs a matching profile. LoRaWAN 1.1 also requires an NwkKey and separate
+compatibility testing.
 
-Для покупного датчика возьмите у производителя декодер его формата данных,
-совместимый с ChirpStack, и добавьте его в профиль устройства на вкладке
-**Payload codec**. Декодер преобразует байты в температуру и другие измерения;
-его установка описана в разделе 3.3. **В коде и радиотракте шлюза ничего
-менять не нужно**: шлюз передаёт LoRaWAN-пакеты независимо от формата данных
-совместимого датчика. Без декодера пакеты также принимаются, но измерения
-не отображаются в понятном виде и на графиках.
+For a commercial sensor, obtain a ChirpStack-compatible payload decoder from
+its manufacturer and add it under **Payload codec** in the device profile.
+The decoder turns payload bytes into temperature and other measurements;
+section 3.3 explains how to install it. **No changes to the gateway code or
+radio processing chain are needed**: the gateway forwards LoRaWAN packets
+regardless of a compatible sensor's payload format. Without a decoder, packets
+can still be received, but measurements will not appear as readable values
+or charts.
 
-В созданной группе Tenant выполните следующие действия:
+Within the tenant you created:
 
-1. В меню **Tenant → Device Profiles** создайте профиль с произвольным именем.
-   Укажите **Region: RU864**, **Region configuration: RU864 educational network**
-   (это конфигурация `ru864`), версию LoRaWAN и ревизию региональных параметров
-   из документации датчика. На вкладке **Join (OTAA / ABP)** должен быть включён
-   **Device supports OTAA**, поддержка Class B и Class C — выключена.
-   **RX1 Delay** оставьте равным `0` — использовать настройку сервера.
-   На вкладке **Payload codec** оставьте **None** и сохраните через **Submit**.
-2. В **Applications** создайте одно приложение `sensors` для обоих датчиков.
-   В нём нажмите **Add device**, укажите имя `temperature` и DevEUI первого
-   датчика. В поле **Device profile** выберите **Tenant → имя созданного профиля**.
-   Если заполняете **Join EUI**, укажите то же значение, что в датчике.
-3. На вкладке устройства **OTAA keys** введите AppKey в поле
-   **Application key** и сохраните через **Submit**.
-   DevEUI содержит 16 шестнадцатеричных символов, AppKey — 32;
-   копируйте их из настроек или паспорта своего датчика.
-4. Через штатное приложение, USB-интерфейс или меню датчика выберите RU864
-   и **только каналы 868,9 и 869,1 МГц с полосой 125 кГц**.
-   Если доступен выбор скорости, для первого опыта используйте **DR5 / SF7**.
-   Если датчик уже работал в другой сети, сбросьте его сетевые настройки
-   по инструкции производителя, чтобы он выполнил новое OTAA-подключение.
-5. В том же приложении `sensors` снова нажмите **Add device** и добавьте
-   второй датчик с именем `temperature-2`: укажите его DevEUI и профиль,
-   затем настройте ключ и радиоканалы по шагам 3–4. DevEUI устройств должны
-   различаться; ключ каждого устройства должен совпадать с ключом,
-   записанным именно в этом датчике.
-   Если оба датчика имеют одинаковые версии LoRaWAN, региональные параметры
-   и формат данных, выберите тот же профиль. При различиях создайте для второго
-   устройства отдельный профиль по шагу 1.
+1. Under **Tenant → Device Profiles**, create a profile with a name of your
+   choice. Set **Region: RU864**, **Region configuration: RU864 educational
+   network** (configuration `ru864`), and the LoRaWAN version and regional
+   parameters revision specified by the sensor manufacturer. On the
+   **Join (OTAA / ABP)** tab, enable **Device supports OTAA**. Leave Class B
+   and Class C support disabled. Keep **RX1 Delay** at `0` to use the server
+   setting. Leave **Payload codec** set to **None** and click **Submit**.
+2. Under **Applications**, create one application named `sensors` for both
+   devices. Click **Add device**, enter `temperature` as the name and the first
+   sensor's DevEUI. For **Device profile**, select **Tenant → your profile name**.
+   If you fill in **Join EUI**, use the value configured on the sensor.
+3. On the device's **OTAA keys** tab, enter its AppKey in **Application key**
+   and click **Submit**. DevEUI has 16 hexadecimal characters; AppKey has 32.
+   Copy them from the sensor's settings or documentation.
+4. Using the sensor's own application, USB interface, or menu, select RU864
+   and **only the 868.9 and 869.1 MHz channels with 125 kHz bandwidth**.
+   If the data rate can be selected, use **DR5 / SF7** for the first test.
+   If the sensor previously belonged to another network, reset its network
+   settings following the manufacturer's instructions so it performs a new
+   OTAA activation.
+5. In the same `sensors` application, click **Add device** again and register
+   the second sensor as `temperature-2`. Enter its DevEUI and profile, then
+   configure its key and radio channels as in steps 3–4. The two devices must
+   have different DevEUIs, and each device's key must match the key stored
+   on that sensor. If both sensors use the same LoRaWAN version, regional
+   parameters, and payload format, select the same profile. Otherwise, create
+   a separate profile for the second sensor as in step 1.
 
-В результате в **Applications → sensors → Devices** должны быть две записи:
-`temperature` и `temperature-2`. Каждое устройство использует оба разрешённых
-частотных канала; закреплять отдельную частоту за каждым датчиком не нужно.
+You should now see `temperature` and `temperature-2` under
+**Applications → sensors → Devices**. Each device uses both supported frequency
+channels; do not assign a separate frequency to each sensor.
 
-Если при настройке датчика требуется JoinEUI (AppEUI), для этого локального
-стенда без внешнего Join Server можно задать `0000000000000000`.
-Поле **Join EUI** в форме устройства необязательное; если его заполняете,
-значение должно совпадать с настройкой датчика.
-Подробнее: [подключение устройств](https://www.chirpstack.io/docs/chirpstack/use/devices.html)
-и [профили устройств](https://www.chirpstack.io/docs/chirpstack/use/device-profiles.html).
+If the sensor requires a JoinEUI (AppEUI), you can use `0000000000000000` for
+this local setup without an external Join Server. The **Join EUI** field in
+the device form is optional; if filled in, it must match the sensor's setting.
+See the ChirpStack documentation on
+[connecting devices](https://www.chirpstack.io/docs/chirpstack/use/devices.html)
+and [device profiles](https://www.chirpstack.io/docs/chirpstack/use/device-profiles.html).
 
-Сервер не добавляет другие частоты и согласует с датчиком задержку первого
-окна приёма ответа (RX1) в 5 секунд. Параметры окон вручную менять не нужно.
-Датчики, передающие на других каналах, этот шлюз не услышит.
+The server does not add other frequencies and negotiates a five-second delay
+for the first receive window (RX1). There is no need to change receive-window
+settings manually. The gateway cannot receive sensors on other channels.
 
-### 3.3. Проверка обмена и графиков
+### 3.3. Checking message exchange and charts
 
-Откройте **LoRaWAN frames** шлюза и **Events** каждого из двух устройств
-в отдельных вкладках браузера. Затем запустите подключение обоих датчиков
-по их инструкции и вызовите измерение либо дождитесь очередных передач.
-Убедитесь, что события `up` появляются у обоих устройств.
+Open the gateway's **LoRaWAN frames** page and each device's **Events** page
+in separate browser tabs. Start both sensors following their instructions,
+then trigger a measurement or wait for their next transmissions. Check that
+`up` events appear for both devices.
 
-В **LoRaWAN frames** должны появиться запрос `JoinRequest`, ответ `JoinAccept`,
-а затем пакеты данных датчика. В **Events** событие `up` подтверждает,
-что сообщение дошло через шлюз до серверного приложения. Поле `data` содержит
-полезную нагрузку в Base64. После настройки декодера, описанной ниже,
-измерения появятся в поле `object`.
+The **LoRaWAN frames** page should show `JoinRequest`, `JoinAccept`, and then
+sensor data packets. On the **Events** page, an `up` event confirms that a
+message reached the server application through the gateway. The `data` field
+contains the payload in Base64. After configuring the decoder as described
+below, measurements appear in the `object` field.
 
-Снимки ниже получены на стенде с отдельной базой ChirpStack:
-Tenant `lab`, шлюз `hackrf`, приложение `sensors` и датчики `temperature`
-и `temperature-2`. В качестве датчиков использованы две Heltec V3 с DongLoRa;
-RadioLib и эмуляторы температуры работают на компьютере. Покупные датчики
-отдельно не проверялись.
+The screenshots below come from a setup with a separate ChirpStack database:
+tenant `lab`, gateway `hackrf`, application `sensors`, and devices `temperature`
+and `temperature-2`. The devices are two Heltec V3 boards running DongLoRa;
+RadioLib and the temperature emulators run on the computer. Commercial sensors
+have not been tested separately.
 
-В **LoRaWAN frames** видны подключение и обмен пакетами. В деталях принятого
-пакета — `CRC_OK`, частота `869100000` Гц, полоса `125000` Гц и SF7.
+The **LoRaWAN frames** page shows activation and packet exchange. The received
+packet details include `CRC_OK`, frequency `869100000` Hz, bandwidth
+`125000` Hz, and SF7.
 
-![Шлюз hackrf: успешный приём пакета на 869,1 МГц с SF7](assets/gateway-frames.jpg)
+![Gateway hackrf: successful packet reception at 869.1 MHz with SF7](assets/gateway-frames.jpg)
 
-После проверки приёма настройте встроенные графики температуры:
+Once reception is working, configure the built-in temperature charts:
 
-1. В профиле устройства откройте **Payload codec** и установите декодер
-   производителя. Для нашего эмулятора выберите **JavaScript functions**,
-   полностью замените пример в редакторе содержимым
-   [temperature-codec.js](assets/temperature-codec.js) и нажмите **Submit**.
-   В редакторе должна остаться одна функция `decodeUplink`.
-   Этот файл подходит только для формата нашего эмулятора.
-2. Дождитесь нового сообщения. В **Events → up → object** появятся поля
-   `temperature` и `unit` нашего эмулятора. Декодер производителя может
-   использовать другие имена полей; найдите числовое значение температуры
-   и уточните единицу измерения. Старые события не пересчитываются.
-3. Вернитесь в профиль, на вкладку **Measurements**. При включённом
-   **Automatically detect measurement keys** в списке появятся поля декодера.
-   Для температуры (`temperature` у нашего эмулятора) выберите тип **Gauge**,
-   задайте **Measurement name: Температура, °C**, если значение задано
-   в градусах Цельсия, и нажмите **Submit**. Остальные поля можно оставить
-   **Unknown / unset**.
-4. Если оба датчика используют общий профиль, декодер и настройки
-   **Measurements** применятся к обоим. При отдельных профилях повторите
-   настройку для второго с учётом его формата данных.
-5. Дождитесь новых передач от обоих датчиков. В **Applications → sensors**
-   откройте `temperature` и `temperature-2` в отдельных вкладках браузера.
-   У каждого выберите **Dashboard → Device metrics → 24h** и нажмите кнопку
-   обновления графика. Штатный интерфейс показывает отдельный график для
-   каждого устройства.
+1. Open **Payload codec** in the device profile and install the manufacturer's
+   decoder. For this project's emulator, select **JavaScript functions** and
+   replace the entire example in the editor with
+   [temperature-codec.js](assets/temperature-codec.js), then click **Submit**.
+   There must be only one `decodeUplink` function in the editor. This file
+   supports only the emulator's payload format.
+2. Wait for a new message. For the emulator, **Events → up → object** will
+   contain `temperature` and `unit`. A manufacturer's decoder may use different
+   field names; identify the numeric temperature field and its unit.
+   Existing events are not decoded again.
+3. Return to the profile's **Measurements** tab. With **Automatically detect
+   measurement keys** enabled, the decoder's fields will appear in the list.
+   For the temperature field (`temperature` for the emulator), select **Gauge**.
+   Set **Measurement name: Temperature, °C** if the value is in degrees Celsius,
+   then click **Submit**. Leave other fields as **Unknown / unset** if you do
+   not need charts for them.
+4. If both sensors share a profile, the decoder and **Measurements** settings
+   apply to both. For separate profiles, repeat the configuration for the
+   second device using its payload format.
+5. Wait for new transmissions from both sensors. Under **Applications → sensors**,
+   open `temperature` and `temperature-2` in separate tabs. For each device,
+   select **Dashboard → Device metrics → 24h** and click the chart refresh
+   button. The standard interface displays a separate chart for each device.
 
-В режиме **24h** ChirpStack показывает средние значения за каждый час,
-а не отдельную точку на каждый пакет. Ниже — графики после опыта 6 декабря
-2026 года: первый датчик работал с 15:59 до 18:59 МСК, второй — с 16:08
-до 18:59 МСК. Каждый передавал раз в минуту. По журналам эмуляторов
-и ChirpStack приняты все 180 сообщений первого и 171 сообщение второго датчика.
-Оба эмулятора завершились штатно.
+In **24h** mode, ChirpStack shows an average for each hour, rather than one point
+per packet. The charts below were captured after the test on December 6, 2026:
+the first sensor ran from 15:59 to 18:59 Moscow time (UTC+3), and the second from
+16:08 to 18:59. Each transmitted once per minute. The emulator and ChirpStack
+logs confirm reception of all 180 messages from the first sensor and all 171
+from the second. Both emulators finished normally.
 
-Графики охватывают весь опыт; точка первого датчика за 15:00 включает также
-измерения предварительной проверки в том же часу. Температура моделируется
-на компьютере, а сообщения доставляются по настоящему радиоканалу.
+The charts cover the entire test. The first sensor's 15:00 point also includes
+preliminary measurements from that hour. Temperature is simulated on the
+computer, while messages travel over the actual radio link. The screenshots
+retain the original Russian chart title, which means “Temperature, °C”.
 
-![Датчик temperature: график температуры в ChirpStack](assets/device-temperature.jpg)
+![Sensor temperature: temperature chart in ChirpStack](assets/device-temperature.jpg)
 
-![Датчик temperature-2: график температуры в ChirpStack](assets/device-temperature-2.jpg)
+![Sensor temperature-2: temperature chart in ChirpStack](assets/device-temperature-2.jpg)
 
-Если датчик поддерживает команды, проверьте и обратное направление через
-его вкладку **Queue**. Укажите **FPort**, вставьте байты команды на вкладке
-**HEX**, оставьте **Is encrypted** выключенным и нажмите **Enqueue**.
-Номер порта, содержимое команды и способ проверки результата возьмите
-из документации производителя. Class A принимает ответы
-после собственной передачи, поэтому дождитесь следующего сообщения датчика.
-Запись об отправке в журнале шлюза сама по себе не подтверждает доставку:
-проверьте изменение состояния устройства или его ответ.
+If the sensor supports commands, test the downlink through its **Queue** tab.
+Set **FPort**, enter the command bytes on the **HEX** tab, leave **Is encrypted**
+disabled, and click **Enqueue**. Use the manufacturer's documentation for the
+port, command payload, and how to verify the result. Class A devices receive
+responses after their own transmissions, so wait for the sensor's next message.
+A transmission entry in the gateway log alone does not confirm delivery:
+check for a change in device state or a response from the device.
 
 <details>
-<summary>Если обмен не работает</summary>
+<summary>If message exchange does not work</summary>
 
-Если шлюз не становится активным, проверьте Gateway ID и журналы серверов:
+If the gateway does not become active, check its Gateway ID and the server logs:
 
 ```sh
 docker compose --env-file results/network/stack.env \
   -f deployment/chirpstack/compose.yaml logs --tail 100 chirpstack gateway-bridge
 ```
 
-Если шлюз активен, но датчик не подключается, сопоставьте регион, обе частоты,
-DevEUI, AppKey и версию LoRaWAN. Если события `up` приходят без измерений,
-проверьте декодер. Если не доходят ответы, смотрите события очереди и передачи:
+If the gateway is active but a sensor cannot join, compare the region, both
+frequencies, DevEUI, AppKey, and LoRaWAN version. If `up` events arrive without
+measurements, check the decoder. If downlinks are not delivered, inspect the
+queue and transmission events:
 
 ```sh
 docker compose -f deployment/gateway/compose.yaml logs --tail 100 gateway
@@ -302,9 +305,9 @@ docker compose -f deployment/gateway/compose.yaml logs --tail 100 gateway
 
 </details>
 
-### 3.4. Остановка и повторный запуск
+### 3.4. Stopping and restarting
 
-После проверки остановите оба компонента:
+After testing, stop both components:
 
 ```sh
 docker compose -f deployment/gateway/compose.yaml stop
@@ -312,24 +315,24 @@ docker compose --env-file results/network/stack.env \
   -f deployment/chirpstack/compose.yaml stop
 ```
 
-Для повторного запуска выполните те же две команды, заменив `stop` на
-`up -d`. Регистрация шлюза, устройств и ключи сохранятся. Для обновления
-образа шлюза сначала выполните `docker compose -f deployment/gateway/compose.yaml pull`,
-затем запустите его через `up -d`.
+To start them again, run the same two commands with `up -d` instead of `stop`.
+Gateway and device registrations and keys are preserved. To update the gateway
+image, first run `docker compose -f deployment/gateway/compose.yaml pull`,
+then start it with `up -d`.
 
 <details>
-<summary>Сервер на другом компьютере</summary>
+<summary>Running the server on another computer</summary>
 
-Разверните серверную часть по шагу 3.1 на другом Linux-хосте с копией
-репозитория. Перед запуском выполните `export LWG_BIND_IP=<адрес_сервера>`,
-подставив IP-адрес его частного сетевого интерфейса. На компьютере шлюза
-укажите этот адрес в `gateway.server_host` файла `configs/gateway.toml`
-и перезапустите шлюз.
-Между компьютерами нужен доступ к UDP 1700. Веб-интерфейс будет доступен
-по адресу сервера на порту 18080; по умолчанию порты привязаны к loopback
-и доступны только локально.
+Deploy the server as described in section 3.1 on another Linux host with a copy
+of the repository. Before starting it, run `export LWG_BIND_IP=<server_ip>`,
+replacing the placeholder with the IP address of its private network interface.
+On the gateway computer, set `gateway.server_host` in `configs/gateway.toml`
+to that address and restart the gateway.
+UDP port 1700 must be reachable between the two computers. The web interface
+will be available at the server's address on port 18080. By default, ports
+are bound to loopback and are accessible only locally.
 
 </details>
 
-Лицензия — [GPL-3.0-or-later](LICENSE). Сторонние компоненты и их лицензии перечислены
-в [THIRD_PARTY.md](THIRD_PARTY.md).
+License: [GPL-3.0-or-later](LICENSE). Third-party components and their licenses
+are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
