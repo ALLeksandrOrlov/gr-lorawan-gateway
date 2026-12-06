@@ -269,8 +269,7 @@ from the second. Both emulators finished normally.
 
 The charts cover the entire test. The first sensor's 15:00 point also includes
 preliminary measurements from that hour. Temperature is simulated on the
-computer, while messages travel over the actual radio link. The screenshots
-retain the original Russian chart title, which means “Temperature, °C”.
+computer, while messages travel over the actual radio link.
 
 ![Sensor temperature: temperature chart in ChirpStack](assets/device-temperature.jpg)
 
