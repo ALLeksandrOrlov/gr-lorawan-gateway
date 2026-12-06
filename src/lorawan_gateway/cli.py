@@ -2,51 +2,10 @@
 
 import argparse
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 from .backends.base import BackendError
-from .config import LabConfig, load_config
-
-
-def simulation_arguments(parser):
-    parser.add_argument("--config", type=Path)
-    parser.add_argument("--scenario", choices=("abc", "concurrent", "multi-device"), default="abc")
-    parser.add_argument("--noise-voltage", type=float)
-    parser.add_argument("--frequency-offset-hz", type=float)
-    parser.add_argument("--seed", type=int)
-    parser.add_argument("--output", type=Path, default=Path("results/abc.json"))
-    parser.add_argument("--report", type=Path, help="Readable Markdown report (multi-device scenario)")
-
-
-def simulate(args):
-    from .lab.simulation import run_concurrent_demo, run_demo
-
-    values = asdict(load_config(args.config).lab if args.config else LabConfig())
-    for key in values:
-        if (value := getattr(args, key)) is not None:
-            values[key] = value
-    config = LabConfig(**values)
-    if args.report and args.scenario != "multi-device":
-        raise ValueError("--report requires --scenario multi-device")
-    if args.scenario == "multi-device":
-        from .lab.experiments import run_multi_device_experiment
-
-        runner = run_multi_device_experiment
-    else:
-        runner = run_demo if args.scenario == "abc" else run_concurrent_demo
-    result = runner(**asdict(config))
-    write_json(args.output, result)
-    if args.report:
-        from .lab.experiments import markdown_report
-
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(markdown_report(result))
-        print(f"Readable report: {args.report.resolve()}")
-    if result["status"] != "passed":
-        raise ValueError(f"Experiment checks failed; see {args.output.resolve()}")
-    print(f"PASS: {args.scenario}; {result['gateway_uplinks']} uplinks")
-    print(f"Report: {args.output.resolve()}")
+from .config import load_config
 
 
 def write_json(path, value):
@@ -55,9 +14,8 @@ def write_json(path, value):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="GNU Radio LoRaWAN gateway laboratory")
+    parser = argparse.ArgumentParser(description="GNU Radio LoRaWAN capture tools")
     sub = parser.add_subparsers(dest="command", required=True)
-    simulation_arguments(sub.add_parser("simulate", help="Run the A/B/C IQ laboratory"))
     sub.add_parser("backends", help="List IQ sources without opening hardware")
     devices = sub.add_parser("devices", help="Enumerate SoapySDR devices (receive side)")
     devices.add_argument("--driver")
@@ -73,9 +31,7 @@ def main(argv=None):
     decode.add_argument("--output", type=Path, default=Path("results/decoded.json"))
     args = parser.parse_args(argv)
     try:
-        if args.command == "simulate":
-            simulate(args)
-        elif args.command == "backends":
+        if args.command == "backends":
             from .backends import available_sources
 
             print(json.dumps(available_sources(), indent=2))

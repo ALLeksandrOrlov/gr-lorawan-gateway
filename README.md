@@ -203,16 +203,16 @@ below, measurements appear in the `object` field.
 Once reception is working, configure the built-in temperature charts:
 
 1. Open **Payload codec** in the device profile and install the manufacturer's
-   decoder. For this project's emulator, select **JavaScript functions** and
+   decoder. For the test payload shown below, select **JavaScript functions** and
    replace the entire example in the editor with
    [temperature-codec.js](deployment/chirpstack/temperature-codec.js), then click **Submit**.
-   This file supports only the emulator's payload format.
-2. Wait for a new message. For the emulator, **Events → up → object** will
+   This file supports only the payload format used in the illustrated test.
+2. Wait for a new message. For this test format, **Events → up → object** will
    contain `temperature` and `unit`. A manufacturer's decoder may use different
    field names; identify the numeric temperature field and its unit.
 3. Return to the profile's **Measurements** tab. With **Automatically detect
    measurement keys** enabled, the decoder's fields will appear in the list.
-   For the temperature field (`temperature` for the emulator), select **Gauge**.
+   For the temperature field (`temperature` for the test format), select **Gauge**.
    Set **Measurement name: Temperature, °C** if the value is in degrees Celsius,
    then click **Submit**. Leave other fields as **Unknown / unset** if you do
    not need charts for them.
@@ -226,7 +226,7 @@ Once reception is working, configure the built-in temperature charts:
 
 In **24h** mode, each point is an hourly average. Allow several hours for a
 curve to form. The charts below show a three-hour test using two Heltec V3
-boards running DongLoRa and temperature emulators on the computer.
+boards running DongLoRa with external temperature emulators.
 
 ![Sensor temperature: temperature chart in ChirpStack](assets/device-temperature.jpg)
 

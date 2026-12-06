@@ -1,9 +1,8 @@
-"""GNU Radio PHY shared by simulation, capture replay and live hardware.
+"""GNU Radio PHY for live hardware and IQ regression checks.
 
 LoRaTx accepts hexadecimal PMT symbols (binary-safe) and emits complex IQ.
 LoRaRx accepts complex IQ and emits decoded bytes with frame_info/CRC tags.
-Only the lab runner starts/stops flowgraphs per burst; the blocks themselves
-can be attached to a continuous SDR source/sink without changing their DSP.
+The same blocks process recorded IQ in tests and continuous streams in the gateway.
 """
 
 import logging

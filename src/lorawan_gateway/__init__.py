@@ -1,1 +1,1 @@
-"""GNU Radio LoRaWAN laboratory. No hardware is opened on import."""
+"""HackRF LoRaWAN gateway. No hardware is opened on import."""

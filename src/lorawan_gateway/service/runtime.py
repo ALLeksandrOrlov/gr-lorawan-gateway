@@ -22,7 +22,7 @@ class GatewayService:
     The radio port supplies time, reception and transmission. A separate
     encoder prepares samples. The asyncio application delegates physical I/O
     through an AsyncRadioPort while this object owns admission and completion.
-    The deterministic step method drives the same operations in laboratory tests.
+    The deterministic step method drives the same operations in automated tests.
     """
 
     def __init__(

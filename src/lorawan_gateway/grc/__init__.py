@@ -1,8 +1,4 @@
-"""Companion resources and lightweight wrappers around the shared PHY.
-
-Import runtime explicitly when constructing a GNU Radio graph. Resource discovery
-and launching Companion do not import GNU Radio.
-"""
+"""Locate packaged block definitions and the working GRC receiver hierarchy."""
 
 from pathlib import Path
 

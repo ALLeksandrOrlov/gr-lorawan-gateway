@@ -1,42 +1,13 @@
-from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from lorawan_gateway.backends import create_source
-from lorawan_gateway.backends.base import BackendError, RadioCapabilities
+from lorawan_gateway.backends.base import BackendError
 from lorawan_gateway.backends.iq import IQCapture
-from lorawan_gateway.backends.simulation import SimulationRadio
 from lorawan_gateway.backends.soapy import SoapySource
 from lorawan_gateway.config import SDRConfig, load_config
-from lorawan_gateway.gateway import Gateway, ScheduleError
-from lorawan_gateway.radio import RX2, RadioProfile, ReceivedPacket, Transmission
-
-
-def test_gateway_capabilities_are_enforced():
-    radio = SimulationRadio()
-    tx = Transmission(bytes(17), RX2, 2)
-    for caps, message in [
-        (RadioCapabilities(), "TX_UNSUPPORTED"),
-        (RadioCapabilities(transmit=True), "TIMED_TX_UNSUPPORTED"),
-    ]:
-        radio.capabilities = caps
-        with pytest.raises(ScheduleError, match=message):
-            Gateway(radio, lambda p: None).schedule(tx)
-    radio.capabilities = RadioCapabilities(
-        transmit=True, timed_transmit=True, full_duplex=True, min_lead_time=0.5
-    )
-    gateway = Gateway(radio, lambda p: None, min_lead_time=0.01)
-    with pytest.raises(ScheduleError, match="TOO_LATE"):
-        gateway.schedule(replace(tx, start_time=0.2))
-    gateway.schedule(tx)
-    assert gateway.receive(ReceivedPacket(bytes(17), RadioProfile(), 2.1))
-    for lead in (-1, float("nan"), float("inf")):
-        with pytest.raises(ValueError):
-            Gateway(radio, lambda p: None, min_lead_time=lead)
-        with pytest.raises(ValueError):
-            RadioCapabilities(min_lead_time=lead)
 
 
 def test_capture_file_roundtrip_and_replay(tmp_path):

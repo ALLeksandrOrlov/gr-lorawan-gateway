@@ -1,4 +1,0 @@
-[lab]
-noise_voltage = 0.1
-frequency_offset_hz = 250.0
-seed = 1

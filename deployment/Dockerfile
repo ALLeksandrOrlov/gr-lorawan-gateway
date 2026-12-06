@@ -2,41 +2,6 @@
 
 ARG PYTHON_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 
-# Build the desktop LoRaWAN stack independently of GNU Radio.
-FROM ${PYTHON_IMAGE} AS modem-build
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates cmake make g++ \
-    && rm -rf /var/lib/apt/lists/*
-COPY native/modem ./native/modem
-COPY scripts/build_modem.sh ./scripts/build_modem.sh
-RUN sh scripts/build_modem.sh
-
-# The application image manages serial endpoints and network-server APIs.
-# It deliberately has no GNU Radio dependency and can run without an SDR.
-FROM ${PYTHON_IMAGE} AS app
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    LWG_RADIOLIB_LIBRARY=/usr/local/lib/liblorawan_modem.so
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 \
-    && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml README.md LICENSE THIRD_PARTY.md ./
-COPY LICENSES ./LICENSES
-COPY --from=modem-build /app/.tools/modem-build/liblorawan_modem.so /usr/local/lib/liblorawan_modem.so
-COPY --from=modem-build /app/.tools/RadioLib-7.8.1/license.txt /usr/local/share/radiolib/license.txt
-COPY src ./src
-COPY configs ./configs
-COPY deployment/chirpstack ./deployment/chirpstack
-COPY scripts/container-smoke.py ./scripts/container-smoke.py
-# GNU Radio's Debian Python bindings are built against NumPy 1.x. Keep the
-# shared image on that ABI so adding the radio layer changes no Python APIs.
-RUN python -m pip install --no-cache-dir "numpy==1.26.4" ".[system]" \
-    && python -c "from lorawan_gateway.modem.radiolib import load_library; load_library()"
-ENTRYPOINT ["lorawan-system"]
-CMD ["--help"]
-
 # Build the pinned LoRa implementation and the same patches used on the host.
 FROM ${PYTHON_IMAGE} AS phy-build
 ARG LORA_REVISION=fbbf6ea6684d00363096929c7ef015cabcfaeb6d

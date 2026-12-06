@@ -1,11 +1,10 @@
-"""One launcher for independently deployable gateway, sensor and server tools."""
+"""One launcher for independently deployable gateway and server bootstrap tools."""
 
 import importlib
 import sys
 
 COMMANDS = {
     "gateway": "lorawan_gateway.service.__main__",
-    "sensors": "lorawan_gateway.sensors.__main__",
     "network": "lorawan_gateway.network.__main__",
 }
 
@@ -14,10 +13,9 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in {"-h", "--help"}:
         print(
-            "usage: lorawan-system {gateway,sensors,network} [options]\n\n"
+            "usage: lorawan-system {gateway,network} [options]\n\n"
             "gateway  GNU Radio packet gateway with an external network server\n"
-            "sensors  PC sensor models and RadioLib LoRaWAN over DongLoRa USB modems\n"
-            "network  ChirpStack deployment, provisioning and MQTT application\n\n"
+            "network  Initialize ChirpStack deployment credentials\n\n"
             "Use lorawan-system COMMAND --help for component options."
         )
         return 0

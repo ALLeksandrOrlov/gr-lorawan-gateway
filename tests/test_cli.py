@@ -47,22 +47,3 @@ def test_cli_replays_recording_and_resolves_toml_relative_path(tmp_path, capsys)
     main(["capture", "--config", str(config), "--samples", "16", "--output", str(output)])
     assert len(IQCapture.load(output).samples) == 16
     assert "Saved 16" in capsys.readouterr().out
-
-
-def test_codec_override_works_outside_checkout(tmp_path):
-    from lorawan_gateway.lorawan import codec_path
-
-    binary = codec_path()
-    env = {**os.environ, "LORAWAN_CODEC": str(binary)}
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from lorawan_gateway.lorawan import join_request; assert len(join_request(bytes(16), 1, 2, 3)) == 23",
-        ],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr

@@ -28,7 +28,7 @@ class RadioProfile:
         if not isinstance(self.downlink, bool) or not isinstance(self.beacon, bool):
             raise ValueError("downlink and beacon flags must be boolean")
         if not 7 <= self.sf <= 12:
-            raise ValueError("This lab supports SF7..SF12")
+            raise ValueError("Supported spreading factors are SF7..SF12")
         if self.bandwidth != 125_000 or self.sample_rate != 500_000:
             raise ValueError("Initial PHY profile requires BW125 and 500 ksps")
         if self.beacon and (not self.downlink or self.sf != 9):
@@ -119,7 +119,7 @@ BEACON = RadioProfile(frequency=434_665_000, sf=9, downlink=True, beacon=True)
 
 @dataclass(frozen=True)
 class RadioPlan:
-    """Regional default channels used by the laboratory's LoRaWAN 1.0.x subset.
+    """Regional radio parameters for the receiver and its IQ regression checks.
 
     RX1 uses the uplink channel and data rate (RX1DROffset=0). RX2 uses DR0;
     beacons and ping slots use DR3. Channel-mask commands, ADR and regulatory

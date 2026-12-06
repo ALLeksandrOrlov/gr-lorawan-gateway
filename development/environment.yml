@@ -1,4 +1,4 @@
-name: lorawan-lab
+name: lorawan-gateway
 channels:
   - tapparelj
   - conda-forge
@@ -11,10 +11,8 @@ dependencies:
   - qwt=6.3.0=^(h4ff56cd|h7c222af)_0$
   - gnuradio-lora_sdr=0.0.0.20260105.dev+gfbbf6ea66
   - numpy
-  - cryptography
   - pytest
   - pip
-  - rust>=1.88
   - cmake
   - ninja
   - pybind11=2.13

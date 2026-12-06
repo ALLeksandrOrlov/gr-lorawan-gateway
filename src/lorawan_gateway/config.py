@@ -7,21 +7,6 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class LabConfig:
-    noise_voltage: float = 0.0
-    frequency_offset_hz: float = 0.0
-    seed: int = 1
-
-    def __post_init__(self):
-        for name in ("noise_voltage", "frequency_offset_hz"):
-            value = getattr(self, name)
-            if type(value) not in (float, int) or not math.isfinite(value):
-                raise ValueError(f"lab.{name} must be a finite number")
-        if self.noise_voltage < 0 or type(self.seed) is not int or not 0 <= self.seed <= 2147483647:
-            raise ValueError("Invalid noise_voltage or seed")
-
-
-@dataclass(frozen=True)
 class SDRConfig:
     backend: str = "soapy"
     device_args: dict[str, str] = field(default_factory=dict)
@@ -52,7 +37,6 @@ class SDRConfig:
 
 @dataclass(frozen=True)
 class Config:
-    lab: LabConfig = field(default_factory=LabConfig)
     sdr: SDRConfig = field(default_factory=SDRConfig)
 
 
@@ -60,16 +44,16 @@ def load_config(path: Path | str) -> Config:
     path = Path(path)
     with path.open("rb") as stream:
         data = tomllib.load(stream)
-    if unknown := set(data) - {"lab", "sdr"}:
+    if unknown := set(data) - {"sdr"}:
         raise ValueError(f"Unknown configuration sections: {sorted(unknown)}")
-    lab, sdr = data.get("lab", {}), data.get("sdr", {})
-    if not isinstance(lab, dict) or not isinstance(sdr, dict):
-        raise ValueError("lab and sdr must be TOML tables")
+    sdr = data.get("sdr", {})
+    if not isinstance(sdr, dict):
+        raise ValueError("sdr must be a TOML table")
     if "path" in sdr:
         if not isinstance(sdr["path"], str):
             raise ValueError("sdr.path must be a string")
         sdr["path"] = (path.resolve().parent / Path(sdr["path"]).expanduser()).resolve()
     try:
-        return Config(LabConfig(**lab), SDRConfig(**sdr))
+        return Config(SDRConfig(**sdr))
     except TypeError as exc:
         raise ValueError(f"Unknown configuration field: {exc}") from exc

@@ -29,13 +29,13 @@ def receiver_class():
 
 
 def gateway_class(channel_count, spreading_factors):
-    """Compile the visible bank for the requested laboratory or hardware plan."""
+    """Compile the visible bank for the requested radio plan."""
     with _generation_lock:
         return _generate_class("gateway_rx", channel_count, tuple(spreading_factors))
 
 
 def _specialize_bank(source, output, channel_count, spreading_factors):
-    """Repeat the drawn channel pattern for alternate lab plans.
+    """Repeat the drawn channel pattern for receiver regression checks.
 
     The production two-channel/SF7–12 graph is compiled unchanged. Other plans
     use the same drawn blocks and arrows, with unused SF branches removed.

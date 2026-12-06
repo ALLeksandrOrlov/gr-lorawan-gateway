@@ -5,10 +5,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from lorawan_gateway.backends.base import BackendError, RadioCapabilities
-from lorawan_gateway.gateway import Gateway, ScheduleError
+from lorawan_gateway.backends.base import BackendError
 from lorawan_gateway.hardware import transport
-from lorawan_gateway.radio import RU864, Transmission
 
 
 class Clock:
@@ -516,22 +514,3 @@ def test_tx_diagnostics_measure_setup_activation_writes_and_queue_drain(radio, m
     assert observation["write_calls"] == len(driver.writes)
     assert observation["samples_written"] == observation["samples"]
     assert clock.sleeps == pytest.approx([(19 * driver.mtu + 16_384) / driver.rate + 0.05])
-
-
-@pytest.mark.parametrize("advertised,opted_in", [(False, False), (False, True), (True, False), (True, True)])
-def test_host_scheduling_requires_backend_capability_and_explicit_opt_in(advertised, opted_in):
-    sent = []
-    backend = SimpleNamespace(
-        capabilities=RadioCapabilities(transmit=True, host_scheduled_transmit=advertised),
-        now=lambda: 0,
-        transmit=sent.append,
-    )
-    gateway = Gateway(backend, lambda packet: None, allow_host_timing=opted_in)
-    transmission = Transmission(b"opaque downlink", RU864.rx2, 1)
-    if advertised and opted_in:
-        gateway.schedule(transmission)
-        assert sent == [transmission]
-    else:
-        with pytest.raises(ScheduleError, match="TIMED_TX_UNSUPPORTED"):
-            gateway.schedule(transmission)
-        assert not sent

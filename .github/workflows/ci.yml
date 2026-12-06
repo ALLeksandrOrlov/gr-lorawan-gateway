@@ -20,12 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: python -m pip install -e '.[dev,system]'
-      - run: sh scripts/build_codec.sh
-      - run: sh scripts/build_modem.sh
+      - run: python -m pip install -e '.[dev]'
       - name: Check contracts and package without GNU Radio
         run: make lint test-unit build PYTHON=python
       - uses: actions/upload-artifact@v4
@@ -40,16 +35,14 @@ jobs:
       - uses: mamba-org/setup-micromamba@v2
         with:
           environment-file: development/environment.yml
-          environment-name: lorawan-lab
+          environment-name: lorawan-gateway
           cache-environment: true
-      - name: Build codec and patched PHY
+      - name: Build patched PHY
         shell: bash -el {0}
         run: |
-          sh scripts/build_codec.sh
-          sh scripts/build_modem.sh
           LORAWAN_ENV_PREFIX="$CONDA_PREFIX" sh scripts/build_phy.sh
-          python -m pip install --no-build-isolation -e '.[dev,system]'
-      - name: Exercise GNU Radio, Companion, and all device classes
+          python -m pip install --no-build-isolation -e '.[dev]'
+      - name: Exercise GNU Radio and Companion
         shell: bash -el {0}
         run: |
           # Use GNU Radio's file-backed buffers for the large graph test suite.
@@ -59,9 +52,3 @@ jobs:
           # Native contract executables also need conda's transitive libraries.
           export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
           QT_QPA_PLATFORM=offscreen python -m pytest -q
-          python -m lorawan_gateway simulate --config configs/lab-noisy.toml
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: radio-lab-report
-          path: results/*.json
