@@ -1,0 +1,30 @@
+# DongLoRa USB modems with the LoRaWAN stack and sensor applications on the host.
+# Build locally, then pass both serial devices to the container.
+name: gr-lorawan-sensors
+
+services:
+  sensors:
+    image: gr-lorawan/app:local
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+      target: app
+    command:
+      - sensors
+      - --config
+      - /app/configs/sensors.example.toml
+      - --activation
+      - ${LWG_ACTIVATION:-resume}
+      - --port
+      - temperature=/dev/ttyLWG1
+      - --port
+      - temperature-2=/dev/ttyLWG2
+    devices:
+      - ${NODE1_DEVICE:-/dev/ttyUSB0}:/dev/ttyLWG1
+      - ${NODE2_DEVICE:-/dev/ttyUSB1}:/dev/ttyLWG2
+    environment:
+      LWG_NONCE_FLOOR: ${LWG_NONCE_FLOOR:-}
+    volumes:
+      - ${SENSOR_RESULTS_DIRECTORY:-../../results/modem}:/app/results/modem
+    network_mode: none
+    stop_grace_period: 45s

@@ -21,6 +21,6 @@ dist
 native/codec/target
 *.iq
 *.cfile
-
+*.ci8
 
 .grc-generated

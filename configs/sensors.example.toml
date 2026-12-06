@@ -8,7 +8,7 @@ command_timeout_seconds = 30
 
 [[devices]]
 name = "temperature"
-port = "/dev/cu.usbserial-0001"
+port = "/dev/ttyUSB0"
 port_env = "LWG_NODE1_PORT"
 dev_eui = "0000000000000001"
 model = "temperature"
@@ -19,11 +19,11 @@ phase_seconds = 0
 seed = 1
 
 [[devices]]
-name = "water-meter"
-port = "/dev/cu.usbserial-3"
+name = "temperature-2"
+port = "/dev/ttyUSB1"
 port_env = "LWG_NODE2_PORT"
 dev_eui = "0000000000000002"
-model = "counter"
+model = "temperature"
 activation = "resume"
 device_class = "A"
 interval_seconds = 30

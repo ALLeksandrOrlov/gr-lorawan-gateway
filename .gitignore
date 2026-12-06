@@ -15,6 +15,7 @@ dist/
 !tests/fixtures/heltec-v3-sx1262-two-channel-sf7/uplinks.npz
 !tests/fixtures/heltec-v3-sx1262-same-channel-multisf/uplinks.npz
 *.cfile
+*.ci8
 *.iq
 .pio/
 credentials.local.h

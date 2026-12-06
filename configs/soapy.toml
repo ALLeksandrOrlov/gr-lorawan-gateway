@@ -1,9 +1,0 @@
-# Copy this file and fill in device_args from `lorawan-gateway devices`.
-[sdr]
-backend = "soapy"
-sample_rate = 8000000
-center_frequency = 433920000
-channel = 0
-
-[sdr.device_args]
-driver = "replace-with-installed-driver"
