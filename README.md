@@ -7,18 +7,15 @@ lets you build a learning setup with a computer and a HackRF instead of buying
 a dedicated gateway. It receives sensor messages, forwards them to a network
 server, and transmits the server's responses back over the air.
 
-HackRF converts the radio signal into digital samples. GNU Radio separates
-these samples into frequency channels, and blocks from `gr-lora_sdr` demodulate
-the LoRa packets. The radio processing chain is defined in GNU Radio Companion
-(GRC) flowgraphs, which are compiled into executable code at startup. The Python
-control layer forwards packets using the Semtech UDP protocol and schedules
-responses. ChirpStack Gateway Bridge connects this protocol to the ChirpStack
-network server. Responses follow the reverse path through GNU Radio and HackRF.
+HackRF supplies digital radio samples to GNU Radio, where `gr-lora_sdr` blocks
+demodulate LoRa packets. The radio processing chain is generated at startup
+from GNU Radio Companion (GRC) flowgraphs. Python forwards packets using
+Semtech UDP and schedules downlinks. ChirpStack Gateway Bridge connects the
+gateway to the network server.
 
 **The gateway receives only two frequency channels: 868.9 and 869.1 MHz,
-with 125 kHz bandwidth, in the RU864 region.** Each channel has six receive
-branches for SF7–SF12. SF, or spreading factor, is a LoRa modulation parameter
-that determines symbol duration.
+with 125 kHz bandwidth, in the RU864 region.** Each channel supports spreading
+factors SF7–SF12.
 
 The instructions below build a setup with one gateway and two sensors: deploy
 the gateway in Docker, start ChirpStack, register both devices, and connect them
@@ -36,13 +33,11 @@ docker info
 docker compose version
 ```
 
-The gateway is available as a prebuilt image for `linux/amd64` and `linux/arm64`.
-No registry login or local build is required. GNU Radio, the HackRF driver, and
-Python are included in the image. These instructions assume a direct USB
-connection to Linux; Docker Desktop and USB/IP are outside their scope.
+Prebuilt images for `linux/amd64` and `linux/arm64` include all gateway
+dependencies. No registry login or local build is required.
 
-Attach the antenna and connect HackRF to the computer. Close any other software
-using HackRF, then run:
+Attach the antenna and connect HackRF directly to the Linux host over USB.
+Close any other software using HackRF, then run:
 
 ```sh
 git clone https://github.com/ALLeksandrOrlov/gr-lorawan-gateway.git
@@ -52,11 +47,9 @@ docker compose -f deployment/gateway/compose.yaml up -d
 docker compose -f deployment/gateway/compose.yaml logs -f gateway
 ```
 
-Wait for `gateway_ready`, which means the radio processing chain is running.
-Press Ctrl+C to stop following the log; the container will keep running.
-Until the server is started, `network_unavailable` and `ack_timeout` messages
-are expected: there is no server to respond yet. Connection acknowledgements
-will appear after the server setup below.
+Wait for `gateway_ready`, then press Ctrl+C to stop following the log.
+The container keeps running. Until ChirpStack is started, `network_unavailable`
+and `ack_timeout` messages are expected.
 
 **Run all remaining commands from the `gr-lorawan-gateway` directory.**
 The defaults are ready for the first run. They are defined in
@@ -67,9 +60,6 @@ with:
 ```sh
 docker compose -f deployment/gateway/compose.yaml restart gateway
 ```
-
-The container receives access to `/dev/bus/usb`, exposing all USB devices on
-the host. The driver discovers HackRF automatically.
 
 <details>
 <summary>If the gateway does not start</summary>
@@ -96,11 +86,8 @@ docker compose -f deployment/gateway/compose.yaml up -d --force-recreate gateway
 
 ## 3. Testing the gateway
 
-To test the gateway, you need a LoRaWAN network server and two temperature
-sensors. The following steps deploy ChirpStack on the same computer, register
-the gateway, and connect both sensors. ChirpStack handles device activation
-and makes received data available to applications; the gateway transports
-radio packets between the devices and the server.
+Deploy ChirpStack on the same computer, then connect two temperature sensors
+and verify their messages and charts.
 
 ### 3.1. Deploying ChirpStack
 
@@ -115,8 +102,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   network --state-directory /state init
 ```
 
-This saves the settings in `results/network/stack.env`. Running the command
-again does not change existing values. Keep this file for subsequent runs.
+Keep the generated `results/network/stack.env` file for subsequent runs.
 Now start the server:
 
 ```sh
@@ -142,13 +128,10 @@ in your user profile. Then use the web interface:
    with Gateway ID `a84041ffff000001`. Leave the other fields at their defaults.
 3. Wait for gateway statistics to arrive. The gateway should become **Online**,
    with region **RU864** and region configuration **ru864** shown in the list.
-   You do not need to select a region in the gateway form. The `pull_ack` events
-   in the gateway log confirm communication with Gateway Bridge.
 
 ### 3.2. Connecting two sensors
 
 Use **two Class A LoRaWAN temperature sensors for RU864 with OTAA activation**.
-OTAA connects a device to the network through a join request and response.
 For each sensor, obtain its DevEUI (device identifier), AppKey, LoRaWAN version,
 and regional parameters revision from the manufacturer's documentation.
 The setup has been tested with LoRaWAN 1.0.4; a device using another version
@@ -157,12 +140,9 @@ compatibility testing.
 
 For a commercial sensor, obtain a ChirpStack-compatible payload decoder from
 its manufacturer and add it under **Payload codec** in the device profile.
-The decoder turns payload bytes into temperature and other measurements;
-section 3.3 explains how to install it. **No changes to the gateway code or
-radio processing chain are needed**: the gateway forwards LoRaWAN packets
-regardless of a compatible sensor's payload format. Without a decoder, packets
-can still be received, but measurements will not appear as readable values
-or charts.
+The decoder turns payload bytes into measurements; section 3.3 covers its
+installation. **No changes to the gateway code or radio processing chain are
+needed for a compatible sensor.**
 
 Within the tenant you created:
 
@@ -198,16 +178,12 @@ You should now see `temperature` and `temperature-2` under
 **Applications → sensors → Devices**. Each device uses both supported frequency
 channels; do not assign a separate frequency to each sensor.
 
-If the sensor requires a JoinEUI (AppEUI), you can use `0000000000000000` for
-this local setup without an external Join Server. The **Join EUI** field in
-the device form is optional; if filled in, it must match the sensor's setting.
-See the ChirpStack documentation on
-[connecting devices](https://www.chirpstack.io/docs/chirpstack/use/devices.html)
-and [device profiles](https://www.chirpstack.io/docs/chirpstack/use/device-profiles.html).
+If the sensor requires a configurable JoinEUI (AppEUI), you can use
+`0000000000000000` for this local setup. If you enter **Join EUI** in ChirpStack,
+it must match the sensor.
 
-The server does not add other frequencies and negotiates a five-second delay
-for the first receive window (RX1). There is no need to change receive-window
-settings manually. The gateway cannot receive sensors on other channels.
+The server sets RX1, the first receive window, to a five-second delay.
+Leave receive-window settings at their defaults on the sensors.
 
 ### 3.3. Checking message exchange and charts
 
@@ -222,16 +198,6 @@ message reached the server application through the gateway. The `data` field
 contains the payload in Base64. After configuring the decoder as described
 below, measurements appear in the `object` field.
 
-The screenshots below come from a setup with a separate ChirpStack database:
-tenant `lab`, gateway `hackrf`, application `sensors`, and devices `temperature`
-and `temperature-2`. The devices are two Heltec V3 boards running DongLoRa;
-RadioLib and the temperature emulators run on the computer. Commercial sensors
-have not been tested separately.
-
-The **LoRaWAN frames** page shows activation and packet exchange. The received
-packet details include `CRC_OK`, frequency `869100000` Hz, bandwidth
-`125000` Hz, and SF7.
-
 ![Gateway hackrf: successful packet reception at 869.1 MHz with SF7](assets/gateway-frames.jpg)
 
 Once reception is working, configure the built-in temperature charts:
@@ -240,12 +206,10 @@ Once reception is working, configure the built-in temperature charts:
    decoder. For this project's emulator, select **JavaScript functions** and
    replace the entire example in the editor with
    [temperature-codec.js](assets/temperature-codec.js), then click **Submit**.
-   There must be only one `decodeUplink` function in the editor. This file
-   supports only the emulator's payload format.
+   This file supports only the emulator's payload format.
 2. Wait for a new message. For the emulator, **Events → up → object** will
    contain `temperature` and `unit`. A manufacturer's decoder may use different
    field names; identify the numeric temperature field and its unit.
-   Existing events are not decoded again.
 3. Return to the profile's **Measurements** tab. With **Automatically detect
    measurement keys** enabled, the decoder's fields will appear in the list.
    For the temperature field (`temperature` for the emulator), select **Gauge**.
@@ -258,18 +222,11 @@ Once reception is working, configure the built-in temperature charts:
 5. Wait for new transmissions from both sensors. Under **Applications → sensors**,
    open `temperature` and `temperature-2` in separate tabs. For each device,
    select **Dashboard → Device metrics → 24h** and click the chart refresh
-   button. The standard interface displays a separate chart for each device.
+   button.
 
-In **24h** mode, ChirpStack shows an average for each hour, rather than one point
-per packet. The charts below were captured after the test on December 6, 2026:
-the first sensor ran from 15:59 to 18:59 Moscow time (UTC+3), and the second from
-16:08 to 18:59. Each transmitted once per minute. The emulator and ChirpStack
-logs confirm reception of all 180 messages from the first sensor and all 171
-from the second. Both emulators finished normally.
-
-The charts cover the entire test. The first sensor's 15:00 point also includes
-preliminary measurements from that hour. Temperature is simulated on the
-computer, while messages travel over the actual radio link.
+In **24h** mode, each point is an hourly average. Allow several hours for a
+curve to form. The charts below show a three-hour test using two Heltec V3
+boards running DongLoRa and temperature emulators on the computer.
 
 ![Sensor temperature: temperature chart in ChirpStack](assets/device-temperature.jpg)
 
@@ -280,8 +237,7 @@ Set **FPort**, enter the command bytes on the **HEX** tab, leave **Is encrypted*
 disabled, and click **Enqueue**. Use the manufacturer's documentation for the
 port, command payload, and how to verify the result. Class A devices receive
 responses after their own transmissions, so wait for the sensor's next message.
-A transmission entry in the gateway log alone does not confirm delivery:
-check for a change in device state or a response from the device.
+Check that the device applies the command or sends a response.
 
 <details>
 <summary>If message exchange does not work</summary>
