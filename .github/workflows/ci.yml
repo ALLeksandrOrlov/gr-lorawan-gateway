@@ -52,9 +52,10 @@ jobs:
       - name: Exercise GNU Radio, Companion, and all device classes
         shell: bash -el {0}
         run: |
-          # The full suite creates thousands of DSP buffers in one process.
-          # This limit belongs to the ephemeral runner, not to the gateway host.
-          sudo sysctl -w kernel.shmmni=32768
+          # Use GNU Radio's file-backed buffers for the large graph test suite.
+          gr_preferences="$(gnuradio-config-info --userprefsdir)/prefs"
+          mkdir -p "$gr_preferences"
+          printf '%s' gr::vmcircbuf_mmap_tmpfile_factory > "$gr_preferences/vmcircbuf_default_factory"
           # Native contract executables also need conda's transitive libraries.
           export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
           QT_QPA_PLATFORM=offscreen python -m pytest -q
