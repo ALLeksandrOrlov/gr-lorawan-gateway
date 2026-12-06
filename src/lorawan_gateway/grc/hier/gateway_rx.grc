@@ -1,0 +1,632 @@
+options:
+  parameters:
+    id: gateway_rx
+    title: Two-channel LoRa gateway receiver
+    author: LoRaWAN Gateway contributors
+    generate_options: hb
+    output_language: python
+    category: '[LoRaWAN Gateway]'
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: frequencies
+  id: parameter
+  parameters:
+    value: (868900000, 869100000)
+    type: ''
+  states:
+    coordinate:
+    - 300
+    - 20
+    rotation: 0
+    state: enabled
+- name: center_frequency
+  id: parameter
+  parameters:
+    value: '869000000'
+    type: ''
+  states:
+    coordinate:
+    - 600
+    - 20
+    rotation: 0
+    state: enabled
+- name: keep_packets
+  id: parameter
+  parameters:
+    value: 'False'
+    type: ''
+  states:
+    coordinate:
+    - 600
+    - 110
+    rotation: 0
+    state: enabled
+- name: taps
+  id: variable
+  parameters:
+    value: firdes.low_pass(1.0, 2000000, 70000, 25000)
+  states:
+    coordinate:
+    - 900
+    - 20
+    rotation: 0
+    state: enabled
+- name: imports
+  id: import
+  parameters:
+    imports: from gnuradio.filter import firdes
+  states:
+    coordinate:
+    - 1200
+    - 20
+    rotation: 0
+    state: enabled
+- name: iq
+  id: pad_source
+  parameters:
+    label: in
+    type: complex
+  states:
+    coordinate:
+    - 20
+    - 550
+    rotation: 0
+    state: enabled
+- name: packets
+  id: pad_sink
+  parameters:
+    label: out
+    type: message
+  states:
+    coordinate:
+    - 1300
+    - 550
+    rotation: 0
+    state: enabled
+- name: ch0_filter
+  id: freq_xlating_fir_filter_xxx
+  parameters:
+    type: ccc
+    decim: '4'
+    taps: taps
+    center_freq: frequencies[0] - center_frequency
+    samp_rate: '2000000'
+    minoutbuf: '65536'
+  states:
+    coordinate:
+    - 240
+    - 360
+    rotation: 0
+    state: enabled
+- name: ch0_sf7_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '7'
+  states:
+    coordinate:
+    - 650
+    - 200
+    rotation: 0
+    state: enabled
+- name: ch0_sf7_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '7'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 200
+    rotation: 0
+    state: enabled
+- name: ch0_sf8_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '8'
+  states:
+    coordinate:
+    - 650
+    - 276
+    rotation: 0
+    state: enabled
+- name: ch0_sf8_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '8'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 276
+    rotation: 0
+    state: enabled
+- name: ch0_sf9_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '9'
+  states:
+    coordinate:
+    - 650
+    - 352
+    rotation: 0
+    state: enabled
+- name: ch0_sf9_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '9'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 352
+    rotation: 0
+    state: enabled
+- name: ch0_sf10_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '10'
+  states:
+    coordinate:
+    - 650
+    - 428
+    rotation: 0
+    state: enabled
+- name: ch0_sf10_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '10'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 428
+    rotation: 0
+    state: enabled
+- name: ch0_sf11_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '11'
+  states:
+    coordinate:
+    - 650
+    - 504
+    rotation: 0
+    state: enabled
+- name: ch0_sf11_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '11'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 504
+    rotation: 0
+    state: enabled
+- name: ch0_sf12_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[0]
+    sf: '12'
+  states:
+    coordinate:
+    - 650
+    - 580
+    rotation: 0
+    state: enabled
+- name: ch0_sf12_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[0]
+    sf: '12'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 580
+    rotation: 0
+    state: enabled
+- name: ch1_filter
+  id: freq_xlating_fir_filter_xxx
+  parameters:
+    type: ccc
+    decim: '4'
+    taps: taps
+    center_freq: frequencies[1] - center_frequency
+    samp_rate: '2000000'
+    minoutbuf: '65536'
+  states:
+    coordinate:
+    - 240
+    - 870
+    rotation: 0
+    state: enabled
+- name: ch1_sf7_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '7'
+  states:
+    coordinate:
+    - 650
+    - 710
+    rotation: 0
+    state: enabled
+- name: ch1_sf7_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '7'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 710
+    rotation: 0
+    state: enabled
+- name: ch1_sf8_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '8'
+  states:
+    coordinate:
+    - 650
+    - 786
+    rotation: 0
+    state: enabled
+- name: ch1_sf8_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '8'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 786
+    rotation: 0
+    state: enabled
+- name: ch1_sf9_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '9'
+  states:
+    coordinate:
+    - 650
+    - 862
+    rotation: 0
+    state: enabled
+- name: ch1_sf9_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '9'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 862
+    rotation: 0
+    state: enabled
+- name: ch1_sf10_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '10'
+  states:
+    coordinate:
+    - 650
+    - 938
+    rotation: 0
+    state: enabled
+- name: ch1_sf10_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '10'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 938
+    rotation: 0
+    state: enabled
+- name: ch1_sf11_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '11'
+  states:
+    coordinate:
+    - 650
+    - 1014
+    rotation: 0
+    state: enabled
+- name: ch1_sf11_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '11'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 1014
+    rotation: 0
+    state: enabled
+- name: ch1_sf12_rx
+  id: lwg_rx_bytes
+  parameters:
+    frequency: frequencies[1]
+    sf: '12'
+  states:
+    coordinate:
+    - 650
+    - 1090
+    rotation: 0
+    state: enabled
+- name: ch1_sf12_collector
+  id: lwg_packet_collector
+  parameters:
+    frequency: frequencies[1]
+    sf: '12'
+    keep_packets: keep_packets
+    sample_offset: -(len(taps) - 1) / 2
+  states:
+    coordinate:
+    - 950
+    - 1090
+    rotation: 0
+    state: enabled
+- name: channel0_heading
+  id: note
+  parameters:
+    note: 868.9 MHz / BW125
+  states:
+    coordinate:
+    - 240
+    - 160
+    rotation: 0
+    state: enabled
+- name: channel1_heading
+  id: note
+  parameters:
+    note: 869.1 MHz / BW125
+  states:
+    coordinate:
+    - 240
+    - 670
+    rotation: 0
+    state: enabled
+connections:
+- - iq
+  - '0'
+  - ch0_filter
+  - '0'
+- - ch0_filter
+  - '0'
+  - ch0_sf7_rx
+  - '0'
+- - ch0_sf7_rx
+  - '0'
+  - ch0_sf7_collector
+  - '0'
+- - ch0_sf7_rx
+  - timing
+  - ch0_sf7_collector
+  - timing
+- - ch0_sf7_collector
+  - out
+  - packets
+  - in
+- - ch0_filter
+  - '0'
+  - ch0_sf8_rx
+  - '0'
+- - ch0_sf8_rx
+  - '0'
+  - ch0_sf8_collector
+  - '0'
+- - ch0_sf8_rx
+  - timing
+  - ch0_sf8_collector
+  - timing
+- - ch0_sf8_collector
+  - out
+  - packets
+  - in
+- - ch0_filter
+  - '0'
+  - ch0_sf9_rx
+  - '0'
+- - ch0_sf9_rx
+  - '0'
+  - ch0_sf9_collector
+  - '0'
+- - ch0_sf9_rx
+  - timing
+  - ch0_sf9_collector
+  - timing
+- - ch0_sf9_collector
+  - out
+  - packets
+  - in
+- - ch0_filter
+  - '0'
+  - ch0_sf10_rx
+  - '0'
+- - ch0_sf10_rx
+  - '0'
+  - ch0_sf10_collector
+  - '0'
+- - ch0_sf10_rx
+  - timing
+  - ch0_sf10_collector
+  - timing
+- - ch0_sf10_collector
+  - out
+  - packets
+  - in
+- - ch0_filter
+  - '0'
+  - ch0_sf11_rx
+  - '0'
+- - ch0_sf11_rx
+  - '0'
+  - ch0_sf11_collector
+  - '0'
+- - ch0_sf11_rx
+  - timing
+  - ch0_sf11_collector
+  - timing
+- - ch0_sf11_collector
+  - out
+  - packets
+  - in
+- - ch0_filter
+  - '0'
+  - ch0_sf12_rx
+  - '0'
+- - ch0_sf12_rx
+  - '0'
+  - ch0_sf12_collector
+  - '0'
+- - ch0_sf12_rx
+  - timing
+  - ch0_sf12_collector
+  - timing
+- - ch0_sf12_collector
+  - out
+  - packets
+  - in
+- - iq
+  - '0'
+  - ch1_filter
+  - '0'
+- - ch1_filter
+  - '0'
+  - ch1_sf7_rx
+  - '0'
+- - ch1_sf7_rx
+  - '0'
+  - ch1_sf7_collector
+  - '0'
+- - ch1_sf7_rx
+  - timing
+  - ch1_sf7_collector
+  - timing
+- - ch1_sf7_collector
+  - out
+  - packets
+  - in
+- - ch1_filter
+  - '0'
+  - ch1_sf8_rx
+  - '0'
+- - ch1_sf8_rx
+  - '0'
+  - ch1_sf8_collector
+  - '0'
+- - ch1_sf8_rx
+  - timing
+  - ch1_sf8_collector
+  - timing
+- - ch1_sf8_collector
+  - out
+  - packets
+  - in
+- - ch1_filter
+  - '0'
+  - ch1_sf9_rx
+  - '0'
+- - ch1_sf9_rx
+  - '0'
+  - ch1_sf9_collector
+  - '0'
+- - ch1_sf9_rx
+  - timing
+  - ch1_sf9_collector
+  - timing
+- - ch1_sf9_collector
+  - out
+  - packets
+  - in
+- - ch1_filter
+  - '0'
+  - ch1_sf10_rx
+  - '0'
+- - ch1_sf10_rx
+  - '0'
+  - ch1_sf10_collector
+  - '0'
+- - ch1_sf10_rx
+  - timing
+  - ch1_sf10_collector
+  - timing
+- - ch1_sf10_collector
+  - out
+  - packets
+  - in
+- - ch1_filter
+  - '0'
+  - ch1_sf11_rx
+  - '0'
+- - ch1_sf11_rx
+  - '0'
+  - ch1_sf11_collector
+  - '0'
+- - ch1_sf11_rx
+  - timing
+  - ch1_sf11_collector
+  - timing
+- - ch1_sf11_collector
+  - out
+  - packets
+  - in
+- - ch1_filter
+  - '0'
+  - ch1_sf12_rx
+  - '0'
+- - ch1_sf12_rx
+  - '0'
+  - ch1_sf12_collector
+  - '0'
+- - ch1_sf12_rx
+  - timing
+  - ch1_sf12_collector
+  - timing
+- - ch1_sf12_collector
+  - out
+  - packets
+  - in
+metadata:
+  file_format: 1
+  grc_version: 3.10.11.0

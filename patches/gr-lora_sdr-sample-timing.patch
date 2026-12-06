@@ -1,0 +1,87 @@
+--- a/lib/frame_sync_impl.cc
++++ b/lib/frame_sync_impl.cc
+@@ -85,6 +85,7 @@
+             cx_in = new kiss_fft_cpx[m_number_of_bins];
+             cx_out = new kiss_fft_cpx[m_number_of_bins];
+             // register message ports
++            message_port_register_out(pmt::mp("frame_timing"));
+             message_port_register_in(pmt::mp("frame_info"));
+             set_msg_handler(pmt::mp("frame_info"), [this](pmt::pmt_t msg)
+                             { this->frame_info_handler(msg); });
+@@ -814,7 +815,19 @@
+                         m_sto_frac += sfo_hat * 4.25;
+                         sfo_cum = ((m_sto_frac * m_os_factor) - my_roundf(m_sto_frac * m_os_factor)) / m_os_factor;
+ 
++                        // The synchronizer's corrected consumption locates the first
++                        // encoded payload symbol in the input stream, independent
++                        // of when the host handles a decoded packet message.
++                        m_rx_payload_sample = static_cast<double>(nitems_read(0)) +
++                            items_to_consume + m_samples_per_symbol / 4 +
++                            m_os_factor * m_cfo_int - one_symbol_off * m_samples_per_symbol + m_os_factor / 2 -
++                            my_roundf(m_sto_frac * m_os_factor);
++                        m_rx_start_sample = m_rx_payload_sample -
++                            (m_preamb_len + 4.25) * m_samples_per_symbol;
+                         pmt::pmt_t frame_info = pmt::make_dict();
++                        frame_info = pmt::dict_add(frame_info, pmt::intern("rx_frame_id"), pmt::from_uint64(frame_cnt));
++                        frame_info = pmt::dict_add(frame_info, pmt::intern("rx_start_sample"), pmt::from_double(m_rx_start_sample));
++                        frame_info = pmt::dict_add(frame_info, pmt::intern("rx_payload_sample"), pmt::from_double(m_rx_payload_sample));
+                         frame_info = pmt::dict_add(frame_info, pmt::intern("is_header"), pmt::from_bool(true));
+                         frame_info = pmt::dict_add(frame_info, pmt::intern("cfo_int"), pmt::mp((long)m_cfo_int));
+                         frame_info = pmt::dict_add(frame_info, pmt::intern("cfo_frac"), pmt::mp((float)m_cfo_frac));
+@@ -887,6 +900,16 @@
+                 }
+                 else
+                 {
++                    // Every payload symbol has actually been consumed, including
++                    // SFO sample insertions/removals. This is the exclusive end
++                    // boundary, before the idle symbol consumed on re-entering DETECT.
++                    pmt::pmt_t timing = pmt::make_dict();
++                    timing = pmt::dict_add(timing, pmt::intern("rx_frame_id"), pmt::from_uint64(frame_cnt));
++                    timing = pmt::dict_add(timing, pmt::intern("rx_start_sample"), pmt::from_double(m_rx_start_sample));
++                    timing = pmt::dict_add(timing, pmt::intern("rx_end_sample"), pmt::from_double(
++                        static_cast<double>(nitems_read(0)) + m_os_factor / 2 - my_roundf(m_sto_frac * m_os_factor)));
++                    timing = pmt::dict_add(timing, pmt::intern("rx_sample_rate"), pmt::from_double(m_bw * m_os_factor));
++                    message_port_pub(pmt::intern("frame_timing"), timing);
+                     m_state = DETECT;
+                     symbol_cnt = 1;
+                     items_to_consume = m_samples_per_symbol;
+--- a/lib/frame_sync_impl.h
++++ b/lib/frame_sync_impl.h
+@@ -56,6 +56,8 @@
+ 
+       uint32_t m_number_of_bins;     ///< Number of bins in each lora Symbol
+       uint32_t m_samples_per_symbol; ///< Number of samples received per lora symbols
++      double m_rx_start_sample = 0; ///< Preamble boundary in this block input sample clock
++      double m_rx_payload_sample = 0; ///< First encoded payload symbol boundary
+       uint32_t m_symb_numb;          ///<number of payload lora symbols
+       bool m_received_head;          ///< indicate that the header has be decoded and received by this block
+       double m_noise_est;            ///< estimate of the noise
+--- a/lib/header_decoder_impl.cc
++++ b/lib/header_decoder_impl.cc
+@@ -56,7 +56,7 @@
+         void header_decoder_impl::publish_frame_info(int cr, int pay_len, int crc, uint8_t ldro_mode, int err)
+         {
+ 
+-            pmt::pmt_t header_content = pmt::make_dict();
++            pmt::pmt_t header_content = m_frame_context;
+ 
+             header_content = pmt::dict_add(header_content, pmt::intern("cr"), pmt::from_long(cr));
+             header_content = pmt::dict_add(header_content, pmt::intern("pay_len"), pmt::from_long(pay_len));
+@@ -101,6 +101,7 @@
+                     // print("ac ishead: "<<is_header);
+                     if (is_header)
+                     {
++                        m_frame_context = tags[0].value;
+                         pay_cnt = 0;
+                     }
+                 }
+--- a/lib/header_decoder_impl.h
++++ b/lib/header_decoder_impl.h
+@@ -13,6 +13,7 @@
+      private:
+         const uint8_t header_len = 5; ///< size of the header in nibbles
+ 
++        pmt::pmt_t m_frame_context = pmt::make_dict(); ///< Synchronizer metadata for this frame
+         bool m_impl_header;///< Specify if we use an explicit or implicit header
+         bool m_print_header; ///< print or not header information in terminal
+         uint8_t m_payload_len;///< The payload length in bytes

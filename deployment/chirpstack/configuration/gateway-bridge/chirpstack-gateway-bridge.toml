@@ -1,0 +1,19 @@
+[backend]
+type="semtech_udp"
+
+[backend.semtech_udp]
+udp_bind="0.0.0.0:1700"
+
+[integration]
+marshaler="protobuf"
+
+[integration.mqtt]
+event_topic_template="ru864/gateway/{{ .GatewayID }}/event/{{ .EventType }}"
+state_topic_template="ru864/gateway/{{ .GatewayID }}/state/{{ .EventType }}"
+command_topic_template="ru864/gateway/{{ .GatewayID }}/command/#"
+
+[integration.mqtt.auth]
+type="generic"
+
+[integration.mqtt.auth.generic]
+servers=["tcp://mosquitto:1883"]

@@ -1,0 +1,32 @@
+# RU864 packet gateway. The server can be local or reachable over a private VPN.
+[gateway]
+gateway_id = "a84041ffff000001"
+server_host = "127.0.0.1"
+server_port = 1700
+spreading_factors = [7, 8, 9, 10, 11, 12]
+allow_host_timing = true
+# Calibrated with an independent receiver to leave margin inside RX1.
+# This compensates combined RX/TX host timing, not hardware timestamps.
+tx_advance = 0.075
+log = "results/system/gateway.jsonl"
+
+[sdr]
+sample_rate = 8000000
+center_frequency = 869000000
+tx_gain = 0
+
+[sdr.device_args]
+driver = "hackrf"
+# serial = "0000000000000000901868dc287d8c8b"
+
+[sdr.rx_gains]
+LNA = 16
+VGA = 16
+AMP = 0
+
+[limits]
+minimum_lead = 0.3
+immediate_lead = 1.0
+maximum_lead = 15.0
+max_pending = 4
+max_prepared_bytes = 256000000

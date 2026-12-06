@@ -23,9 +23,17 @@ def encode_beacon(gps_time: int, gateway_info=bytes(7)) -> bytes:
     return common + crc(common) + gateway_info + crc(gateway_info)
 
 
-def decode_beacon(packet: bytes) -> int:
-    if len(packet) != 17 or packet[6:8] != crc(packet[:6]) or packet[15:] != crc(packet[8:15]):
+def decode_beacon(packet: bytes, *, require_gateway_crc: bool = True) -> int:
+    """Read the network time, optionally requiring intact gateway information.
+
+    The common part and gateway-specific part have separate CRCs. A device can
+    synchronize from the common part even if the gateway coordinates are lost;
+    callers inspecting the complete beacon can retain the stricter default.
+    """
+    if len(packet) != 17 or packet[6:8] != crc(packet[:6]):
         raise ValueError("Invalid beacon CRC or length")
+    if require_gateway_crc and packet[15:] != crc(packet[8:15]):
+        raise ValueError("Invalid gateway beacon CRC")
     time = struct.unpack("<I", packet[2:6])[0]
     if time % BEACON_PERIOD:
         raise ValueError("Invalid beacon time")

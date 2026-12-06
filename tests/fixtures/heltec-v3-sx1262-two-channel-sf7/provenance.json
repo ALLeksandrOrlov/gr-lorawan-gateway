@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "captured_on": "2026-11-28",
+  "capture_date_timezone": "Europe/Moscow",
+  "transmitters": [
+    {
+      "dev_eui": "0000000000000001",
+      "board": "Heltec WiFi LoRa 32 V3",
+      "radio": "Semtech SX1262",
+      "firmware": "firmware/heltec-v3",
+      "library": "RadioLib 7.8.1",
+      "configured_power_dbm": 2
+    },
+    {
+      "dev_eui": "0000000000000002",
+      "board": "Heltec WiFi LoRa 32 V3",
+      "radio": "Semtech SX1262",
+      "firmware": "firmware/heltec-v3",
+      "library": "RadioLib 7.8.1",
+      "configured_power_dbm": 2
+    }
+  ],
+  "receiver": {
+    "radio": "HackRF One",
+    "driver": "SoapyHackRF",
+    "receive_only": true,
+    "sample_rate": 8000000.0,
+    "center_frequency": 869000000.0,
+    "hardware_timestamps": false
+  },
+  "common_profile": {
+    "bandwidth": 125000,
+    "coding_rate": "4/5",
+    "preamble_symbols": 8,
+    "sync_word": "0x34",
+    "explicit_header": true,
+    "payload_crc": true,
+    "inverted_iq": false
+  },
+  "expected_packets": [
+    {
+      "dev_eui": "0000000000000001",
+      "frequency": 868900000,
+      "sf": 7,
+      "payload_hex": "6d756c74692d727800ff00000000000000010000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b"
+    },
+    {
+      "dev_eui": "0000000000000002",
+      "frequency": 869100000,
+      "sf": 7,
+      "payload_hex": "6d756c74692d727800ff00000000000000020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b"
+    }
+  ],
+  "expectation_source": "report.expected_rounds[0], declared before PHY_TX; not received_frames or GNU Radio TX output",
+  "source_capture": {
+    "path": "results/hardware/2026-11-28/two-node-rx/round-01.npz",
+    "sha256": "a5da59e95aacec7354c7774631d3d7ff11762f82b1863dea62916e8e9481d4b4",
+    "sample_count": 24000000
+  },
+  "source_report": {
+    "path": "results/hardware/2026-11-28/two-node-rx/report.json",
+    "sha256": "7a0c9adef459dc2528973387eafe0b2cfc2d8f4769fa2f09cccd0d712a502485"
+  },
+  "source_serial_logs": [
+    {
+      "dev_eui": "0000000000000001",
+      "path": "results/hardware/2026-11-28/two-node-rx/0000000000000001.serial.log",
+      "sha256": "2aec74830fcd7f581b95d714a478d38907ca18a92a44b6b4b21b37e89220e668"
+    },
+    {
+      "dev_eui": "0000000000000002",
+      "path": "results/hardware/2026-11-28/two-node-rx/0000000000000002.serial.log",
+      "sha256": "cbe1eed11f661bd8e563fab51179dd7416fd3ec7a08386de36b9f51dfa9bc953"
+    }
+  ],
+  "crop": {
+    "first_sample_inclusive": 472000,
+    "last_sample_exclusive": 1672000,
+    "sample_count": 1200000,
+    "processing": "Unchanged complex64 sample slice, lossless ZIP compression only; no resampling, filtering, gain adjustment or synthetic samples",
+    "sample_bytes_sha256": "594fb3802167c9858aaef761e7c98b9c1d2f34b2d83104c5dde14db926f64dc6"
+  },
+  "timing_observations": {
+    "frames_in_crop": [
+      {
+        "frequency": 868900000,
+        "sf": 7,
+        "start_sample": 125249.0,
+        "end_sample": 1069377.0,
+        "sample_rate": 8000000
+      },
+      {
+        "frequency": 869100000,
+        "sf": 7,
+        "start_sample": 134017.0,
+        "end_sample": 1078161.0,
+        "sample_rate": 8000000
+      }
+    ],
+    "overlap_samples": 935360.0,
+    "baseline_tolerance_symbols": 1,
+    "interpretation": "Synchronizer estimates from the original recording, retained as regression baselines only; not independent calibration of RF boundaries"
+  },
+  "fixture": {
+    "path": "uplinks.npz",
+    "sha256": "6ad73a1f369193b7292d4bb344792cf773dbc03896cc13df4e34707e967d01a8",
+    "bytes": 1506584
+  }
+}

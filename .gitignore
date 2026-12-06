@@ -11,5 +11,14 @@ dist/
 .venv/
 .DS_Store
 *.npz
+!tests/fixtures/heltec-v3-sx1262-sf7/uplink.npz
+!tests/fixtures/heltec-v3-sx1262-two-channel-sf7/uplinks.npz
+!tests/fixtures/heltec-v3-sx1262-same-channel-multisf/uplinks.npz
 *.cfile
 *.iq
+.pio/
+credentials.local.h
+*.private.toml
+*.local.toml
+
+.grc-generated/

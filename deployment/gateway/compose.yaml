@@ -1,0 +1,23 @@
+# Linux Docker Engine with HackRF attached to this host.
+name: gr-lorawan-gateway
+
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:-ghcr.io/alleksandrorlov/gr-lorawan-gateway:latest}
+    command:
+      - gateway
+      - --config
+      - /app/configs/gateway.toml
+    network_mode: host
+    devices:
+      # Like OpenWebRX, expose USB directly on the Linux Docker host.
+      # libhackrf discovers the device; no bus/device number is configured.
+      - /dev/bus/usb:/dev/bus/usb
+    volumes:
+      - ../../configs/gateway.toml:/app/configs/gateway.toml:ro
+      - gateway-results:/app/results
+    restart: unless-stopped
+    stop_grace_period: 45s
+
+volumes:
+  gateway-results:

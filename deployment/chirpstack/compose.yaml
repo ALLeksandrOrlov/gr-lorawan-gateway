@@ -1,0 +1,73 @@
+name: gr-lorawan
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: chirpstack
+      POSTGRES_DB: chirpstack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run network init first}
+    volumes:
+      - ./configuration/postgresql:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U chirpstack]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    ports:
+      - ${LWG_BIND_IP:-127.0.0.1}:${MQTT_PORT:-1883}:1883
+    volumes:
+      - ./configuration/mosquitto:/mosquitto/config:ro
+      - mqtt-data:/mosquitto/data
+    restart: unless-stopped
+
+  chirpstack:
+    image: chirpstack/chirpstack:4.20.2
+    volumes:
+      - ./configuration/chirpstack:/etc/chirpstack:ro
+    command: -c /etc/chirpstack
+    ports:
+      - ${LWG_BIND_IP:-127.0.0.1}:${CHIRPSTACK_PORT:-18080}:8080
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run network init first}
+      CHIRPSTACK_API_SECRET: ${CHIRPSTACK_API_SECRET:?Run network init first}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    restart: unless-stopped
+
+  gateway-bridge:
+    image: chirpstack/chirpstack-gateway-bridge:4.1.2
+    volumes:
+      - ./configuration/gateway-bridge:/etc/chirpstack-gateway-bridge:ro
+    ports:
+      - ${LWG_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-1700}:1700/udp
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  mqtt-data:

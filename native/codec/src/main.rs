@@ -89,6 +89,8 @@ fn run(v: Value) -> Result<Value> {
             let net = u32::try_from(number(&v, "net_id")?)?;
             let nonce = u32::try_from(number(&v, "app_nonce")?)?;
             ensure!(net < 1 << 24 && nonce < 1 << 24, "invalid nonce or NetID");
+            let receive_delay = u8::try_from(number(&v, "receive_delay")?)?;
+            ensure!((1..=15).contains(&receive_delay), "invalid receive delay");
             let mut p = phy(
                 FType::JoinAccept,
                 Payload::JoinAccept(JoinAcceptPayload {
@@ -100,7 +102,7 @@ fn run(v: Value) -> Result<Value> {
                         rx2_dr: 0,
                         rx1_dr_offset: 0,
                     },
-                    rx_delay: 1,
+                    rx_delay: receive_delay,
                     cflist: None,
                 }),
             );
@@ -127,10 +129,13 @@ fn run(v: Value) -> Result<Value> {
                     !j.dl_settings.opt_neg
                         && j.dl_settings.rx2_dr == 0
                         && j.dl_settings.rx1_dr_offset == 0
-                        && j.rx_delay <= 1,
+                        && j.rx_delay <= 15,
                     "unsupported receive settings"
                 );
-                session(&v, j.join_nonce, j.home_netid, j.devaddr)
+                let mut result = session(&v, j.join_nonce, j.home_netid, j.devaddr)?;
+                // LoRaWAN encodes the default one-second delay as either 0 or 1.
+                result["receive_delay"] = json!(j.rx_delay.max(1));
+                Ok(result)
             } else {
                 Err(anyhow!("not JoinAccept"))
             }
@@ -221,7 +226,8 @@ fn run(v: Value) -> Result<Value> {
             if let Payload::MACPayload(m) = p.payload {
                 Ok(json!({"counter": counter, "port": m.f_port,
                     "payload": hex::encode(m.frm_payload.map(|p| p.to_vec()).transpose()?.unwrap_or_default()),
-                    "options": hex::encode(m.fhdr.f_opts.to_vec()?)}))
+                    "options": hex::encode(m.fhdr.f_opts.to_vec()?),
+                    "class_b": m.fhdr.f_ctrl.class_b && !down}))
             } else {
                 unreachable!()
             }

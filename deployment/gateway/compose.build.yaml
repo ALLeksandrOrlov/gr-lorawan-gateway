@@ -1,0 +1,9 @@
+# Optional source build: combine with compose.yaml using a second -f argument.
+services:
+  gateway:
+    image: gr-lorawan/gateway:local
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+      target: gateway

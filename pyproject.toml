@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gnuradio-lorawan-gateway"
-version = "0.1.0"
-description = "Reusable GNU Radio LoRa gateway and hardware-free Class A/B/C lab"
+version = "0.2.0"
+description = "GNU Radio LoRaWAN gateway, ChirpStack deployment and USB sensor emulators"
 readme = "README.md"
 license = "GPL-3.0-or-later"
-license-files = ["LICENSE", "THIRD_PARTY.md"]
+license-files = ["LICENSE", "THIRD_PARTY.md", "LICENSES/*.txt"]
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "cryptography>=42"]
 
@@ -20,16 +20,19 @@ Issues = "https://github.com/ALLeksandrOrlov/gr-lorawan-gateway/issues"
 lorawan-gateway = "lorawan_gateway.cli:main"
 lorawan-lab = "lorawan_gateway.simulation:main"
 lorawan-companion = "lorawan_gateway.grc.launcher:main"
+lorawan-system = "lorawan_gateway.system:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff==0.16.10", "build>=1.2"]
+hardware = ["pyserial==3.5"]
+system = ["donglora==1.1.0", "pyserial==3.5", "chirpstack-api==4.20.2", "grpcio>=1.85.4,<2", "protobuf>=7.35.1,<8", "paho-mqtt==2.1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["lorawan_gateway*"]
 
 [tool.setuptools.package-data]
-lorawan_gateway = ["grc/blocks/*.yml", "grc/examples/*.grc"]
+lorawan_gateway = ["grc/blocks/*.yml", "grc/examples/*.grc", "grc/hier/*.grc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

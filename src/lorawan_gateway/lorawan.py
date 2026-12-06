@@ -72,23 +72,58 @@ def read_join_request(key, packet):
     return value["app_eui"], value["dev_eui"], value["dev_nonce"]
 
 
-def join_accept(key, app_nonce, net_id, address):
+def validate_receive_delay(value):
+    """Validate the negotiated Class A RX1 delay, in whole seconds."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 15:
+        raise ValueError("receive_delay must be an integer from 1 to 15 seconds")
+    return value
+
+
+def join_accept(key, app_nonce, net_id, address, *, receive_delay=1):
+    """Encode RXDelay for data uplinks; join windows always remain at 5/6 s."""
+    validate_receive_delay(receive_delay)
     return bytes.fromhex(
-        call("join_accept", key=key, app_nonce=app_nonce, net_id=net_id, address=address)["packet"]
+        call(
+            "join_accept",
+            key=key,
+            app_nonce=app_nonce,
+            net_id=net_id,
+            address=address,
+            receive_delay=receive_delay,
+        )["packet"]
     )
 
 
-def read_join_accept(key, packet, dev_nonce):
+@dataclass(frozen=True)
+class JoinAccept:
+    """Authenticated session and receive settings from an OTAA response."""
+
+    session: Session
+    nonce: int
+    receive_delay: int
+
+
+def read_join_accept_settings(key, packet, dev_nonce):
+    """Read supported receive settings; a wire RXDelay of zero means one second."""
     value = call("read_join_accept", key=key, packet=packet, dev_nonce=dev_nonce)
-    return _session(value), value["nonce"]
+    return JoinAccept(_session(value), value["nonce"], validate_receive_delay(value["receive_delay"]))
+
+
+def read_join_accept(key, packet, dev_nonce):
+    """Read the session and nonce for callers that do not model RX windows."""
+    answer = read_join_accept_settings(key, packet, dev_nonce)
+    return answer.session, answer.nonce
 
 
 @dataclass(frozen=True)
 class DataFrame:
+    """Authenticated content; ``class_b`` is the uplink readiness indication."""
+
     counter: int
     port: int | None
     payload: bytes
     options: bytes
+    class_b: bool = False
 
 
 def data_frame(session, counter, payload=b"", *, downlink=False, port=1, options=b"", class_b=False):
@@ -109,7 +144,12 @@ def data_frame(session, counter, payload=b"", *, downlink=False, port=1, options
 
 
 def read_data(session, packet, last_counter, *, downlink=False):
+    """Validate/decrypt without changing the caller's receive-counter state."""
     value = call("read_data", **session.fields(), packet=packet, last_counter=last_counter, downlink=downlink)
     return DataFrame(
-        value["counter"], value["port"], bytes.fromhex(value["payload"]), bytes.fromhex(value["options"])
+        value["counter"],
+        value["port"],
+        bytes.fromhex(value["payload"]),
+        bytes.fromhex(value["options"]),
+        value["class_b"],
     )

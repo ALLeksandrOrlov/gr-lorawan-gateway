@@ -1,0 +1,30 @@
+id: lwg_rx_bytes
+label: LoRa RX Bytes
+category: '[LoRaWAN Gateway]'
+flags:
+- python
+file_format: 1
+parameters:
+- id: frequency
+  label: Frequency
+  dtype: int
+  default: '868900000'
+  hide: part
+- id: sf
+  label: Sf
+  dtype: int
+  default: '7'
+  hide: none
+inputs:
+- domain: stream
+  dtype: complex
+outputs:
+- domain: stream
+  dtype: byte
+- domain: message
+  id: timing
+templates:
+  imports: 'from lorawan_gateway.phy import LoRaRx
+
+    from lorawan_gateway.radio import RadioProfile'
+  make: LoRaRx(RadioProfile(frequency=${frequency}, sf=${sf}))

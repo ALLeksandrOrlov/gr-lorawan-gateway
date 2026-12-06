@@ -1,0 +1,24 @@
+id: lwg_iq_polarity
+label: IQ Polarity
+category: '[LoRaWAN Gateway]'
+flags:
+- python
+file_format: 1
+parameters:
+- id: inverted
+  label: Invert IQ
+  dtype: bool
+  default: 'False'
+inputs:
+- domain: stream
+  dtype: complex
+outputs:
+- domain: stream
+  dtype: complex
+templates:
+  imports: from gnuradio import blocks
+  make: blocks.conjugate_cc() if ${inverted} else blocks.multiply_const_cc(1.0)
+  var_make: ''
+  callbacks: []
+documentation: Conjugate complex samples for inverted-IQ reception. Normal-IQ reception
+  uses unity gain.

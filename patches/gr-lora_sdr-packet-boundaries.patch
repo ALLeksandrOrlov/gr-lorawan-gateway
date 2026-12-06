@@ -1,0 +1,198 @@
+--- a/lib/add_crc_impl.cc
++++ b/lib/add_crc_impl.cc
+@@ -94,7 +94,8 @@
+                         nitems_to_process = std::min(tags[1].offset - tags[0].offset, (uint64_t)noutput_items);
+                     }
+                     std::string str = pmt::symbol_to_string(tags[0].value);
+-                    std::copy(str.begin(), str.end(), std::back_inserter(m_payload));
++                    // The original bytes are needed only for payload CRC.
++                    m_payload.assign(str.begin(), str.end());
+                     //pass tags downstream
+                     get_tags_in_window(tags, 0, 0, ninput_items[0], pmt::string_to_symbol("frame_len"));
+                     m_frame_len = pmt::to_long(tags[0].value);
+@@ -136,12 +137,13 @@
+                 out[nitems_to_process + 3] = ((crc & 0xF000) >> 12);
+ 
+                 nitems_to_output = nitems_to_process + 4;
+-                m_payload.clear();
+             }
+             else
+             {
+                 nitems_to_output = nitems_to_process;
+             }
++            if (m_cnt == m_frame_len)
++                m_payload.clear();
+             memcpy(out, in, nitems_to_process * sizeof(uint8_t));
+             consume_each(nitems_to_process);
+ 
+--- a/lib/crc_verif_impl.cc
++++ b/lib/crc_verif_impl.cc
+@@ -30,6 +30,10 @@
+                         print_rx_msg(print_rx_msg),
+                   output_crc_check(output_crc_check)
+         {
++            m_payload_len = 0;
++            m_crc_presence = false;
++            // Each decoded packet is emitted atomically.
++            set_min_noutput_items(255);
+             message_port_register_out(pmt::mp("msg"));
+             set_tag_propagation_policy(TPP_DONT);
+             
+@@ -85,36 +89,45 @@
+                     out_crc = (bool *)output_items[1]; 
+             }
+ 
++            // Consume one tagged frame at a time. GNU Radio may place several
++            // frames in one input buffer, with arbitrary scheduler boundaries.
+             std::vector<tag_t> tags;
+-            get_tags_in_window(tags, 0, 0, ninput_items[0], pmt::string_to_symbol("frame_info"));
+-            if (tags.size())
+-            {
+-                pmt::pmt_t err = pmt::string_to_symbol("error");
+-                m_crc_presence = pmt::to_long(pmt::dict_ref(tags[0].value, pmt::string_to_symbol("crc"), err));
+-                m_payload_len = pmt::to_long(pmt::dict_ref(tags[0].value, pmt::string_to_symbol("pay_len"), err));
+-                current_tag = tags[0];
+-                // std::cout<<m_payload_len<<" "<<nitem_to_process<<std::endl;
+-                // std::cout<<"\ncrc_crc "<<tags[0].offset<<" - crc: "<<(int)m_crc_presence<<" - pay_len: "<<(int)m_payload_len<<"\n";
+-                
+-                
+-            }
+-            //append received bytes to buffer
+-            for (int i = 0; i < ninput_items[0]; i++)
+-            {
+-                in_buff.push_back(in[i]);
+-            }
+-            consume_each(ninput_items[0]);
+-
+-
+-            if ((in_buff.size() >= m_payload_len + 2) && m_crc_presence)
+-            { // wait for all the payload to come
+-
+-                if (m_payload_len < 2)
+-                { // undefined CRC
+-                    std::cout << "CRC not supported for payload smaller than 2 bytes" << std::endl;
+-                    return 0;
++            get_tags_in_window(tags, 0, 0, ninput_items[0], pmt::intern("frame_info"));
++            int available = ninput_items[0];
++            if (!tags.empty())
++            {
++                if (tags[0].offset == nitems_read(0))
++                {
++                    current_tag = tags[0];
++                    m_crc_presence = pmt::to_long(pmt::dict_ref(tags[0].value, pmt::intern("crc"), pmt::from_long(0)));
++                    m_payload_len = pmt::to_long(pmt::dict_ref(tags[0].value, pmt::intern("pay_len"), pmt::from_long(0)));
++                    // A new frame also abandons any truncated previous frame.
++                    in_buff.clear();
++                    if (tags.size() > 1)
++                        available = tags[1].offset - nitems_read(0);
+                 }
+                 else
++                    available = tags[0].offset - nitems_read(0);
++            }
++            if (m_payload_len == 0 || m_payload_len > 255 || (m_crc_presence && m_payload_len < 2))
++            {
++                consume_each(available);
++                in_buff.clear();
++                m_payload_len = 0;
++                return 0;
++            }
++            // Wait for sufficient output space before consuming the final bytes.
++            if (output_items.size() && noutput_items < static_cast<int>(m_payload_len))
++                return 0;
++            const size_t frame_size = m_payload_len + (m_crc_presence ? 2 : 0);
++            const size_t count = std::min(static_cast<size_t>(available), frame_size - in_buff.size());
++            in_buff.insert(in_buff.end(), in, in + count);
++            consume_each(count);
++            if (in_buff.size() < frame_size)
++                return 0;
++
++            if (m_crc_presence)
++            {
+                 {
+                     // calculate CRC on the N-2 firsts data bytes
+                     m_crc = crc16(&in_buff[0], m_payload_len - 2);
+@@ -175,16 +188,18 @@
+                                       << std::endl;
+                     }
+                     message_port_pub(pmt::intern("msg"), pmt::mp(message_str));
+-                    in_buff.erase(in_buff.begin(), in_buff.begin()+m_payload_len + 2);
++                    in_buff.clear();
++                    const int delivered = m_payload_len;
++                    m_payload_len = 0;
+                     if(output_crc_check){
+-                        produce(0,m_payload_len);
++                        produce(0,delivered);
+                         return WORK_CALLED_PRODUCE;
+                     }
+                     else
+-                        return m_payload_len;
+-                }
+-            }
+-            else if ((in_buff.size()>= m_payload_len) && !m_crc_presence)
++                        return delivered;
++                }
++            }
++            else
+             {
+                 if (output_items.size()){
+ 		            current_tag.offset = nitems_written(0);
+@@ -200,7 +215,7 @@
+                         out[i] = in_buff[i];
+                 }
+                 cnt++;
+-                in_buff.erase(in_buff.begin(), in_buff.begin() + m_payload_len );
++                in_buff.clear();
+                 if (print_rx_msg == ASCII)
+                     std::cout << "rx msg: " << message_str << std::endl;
+                 else if(print_rx_msg == HEX){
+@@ -214,10 +229,10 @@
+                 }
+                 message_port_pub(pmt::intern("msg"), pmt::mp(message_str));
+                 
+-                return m_payload_len;
+-            }
+-            else
+-                return 0;
++                const int delivered = m_payload_len;
++                m_payload_len = 0;
++                return delivered;
++            }
+             
+         }
+     } /* namespace lora */
+--- a/lib/dewhitening_impl.cc
++++ b/lib/dewhitening_impl.cc
+@@ -62,7 +62,7 @@
+         {
+             const uint8_t *in = (const uint8_t *)input_items[0];
+             uint8_t *out = (uint8_t *)output_items[0];
+-            int nitem_to_process = ninput_items[0];
++            int nitem_to_process = std::min(ninput_items[0], 2 * noutput_items);
+ 
+             uint8_t low_nib, high_nib;
+ 
+@@ -71,12 +71,12 @@
+             if (tags.size())
+             {
+                 if (tags[0].offset != nitems_read(0))           
+-                    nitem_to_process = tags[0].offset - nitems_read(0);
++                    nitem_to_process = std::min(static_cast<uint64_t>(nitem_to_process), tags[0].offset - nitems_read(0));
+                     
+                 else
+                 {
+                     if (tags.size() >= 2)
+-                        nitem_to_process = tags[1].offset - tags[0].offset;
++                        nitem_to_process = std::min(static_cast<uint64_t>(nitem_to_process), tags[1].offset - tags[0].offset);
+                     
+                     pmt::pmt_t err = pmt::string_to_symbol("error");
+                     m_crc_presence = pmt::to_long(pmt::dict_ref(tags[0].value, pmt::string_to_symbol("crc"), err));
+@@ -117,7 +117,8 @@
+ #endif
+             consume_each(dewhitened.size() * 2); //ninput_items[0]/2*2);
+             noutput_items = dewhitened.size();
+-            memcpy(out, &dewhitened[0], noutput_items * sizeof(uint8_t));
++            if (noutput_items > 0)
++                memcpy(out, dewhitened.data(), noutput_items * sizeof(uint8_t));
+ 
+             dewhitened.clear();
+             return noutput_items;

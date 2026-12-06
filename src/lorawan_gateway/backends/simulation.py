@@ -8,7 +8,7 @@ from .base import RadioCapabilities
 
 
 class SimulationRadio:
-    capabilities = RadioCapabilities(transmit=True, timed_transmit=True)
+    capabilities = RadioCapabilities(transmit=True, timed_transmit=True, rx_to_tx=0.001, tx_to_rx=0.001)
 
     def __init__(self):
         self.time = 0.0

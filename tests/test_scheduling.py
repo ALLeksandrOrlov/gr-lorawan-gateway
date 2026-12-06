@@ -114,3 +114,84 @@ def test_devnonce_replay_rejected_by_server():
     server.receive(packet)
     with pytest.raises(ValueError, match="DevNonce"):
         server.receive(packet)
+
+
+def test_single_radio_latches_foreign_frame_and_rejects_tx_until_settled():
+    d = device("C")
+    foreign = Session(0x02000002, bytes([1]) * 16, bytes([2]) * 16)
+    packet = data_frame(foreign, 0, b"not-for-this-node", downlink=True)
+    end = 1 + RX2.airtime(len(packet))
+    with pytest.raises(ValueError):
+        d.receive(packet, RX2, 1)
+    assert d.radio_state(1.1).mode == "RX"
+    assert d.receive_slot(RX2, 1.1) is None
+    with pytest.raises(ValueError, match="busy"):
+        d.uplink(b"blocked", 1.1)
+    assert d.radio_state(end + d.radio.settling_time / 2).mode == "TUNING"
+    assert d.radio_state(end + 2 * d.radio.settling_time).slot == "RXC"
+    assert d.uplink(b"free", end + 2 * d.radio.settling_time)
+
+
+def test_class_b_cannot_listen_for_beacon_during_rx1_or_between_tracking_windows():
+    d = device("B")
+    assert d.radio_state(0).profile == BEACON
+    tx = d.uplink(b"first", 1)
+    at = tx.end_time + 1
+    assert d.receive_slot(BEACON, at) is None
+    assert d.radio_state(at).profile == rx1(tx.profile)
+    assert d.receive(encode_beacon(128), BEACON, 128.0015) == "BEACON"
+    assert d.receive_slot(BEACON, 200) is None
+    assert d.radio_state(200).mode == "SLEEP"
+    assert d.receive_slot(BEACON, 256.0015) == "BEACON"
+    with pytest.raises(ValueError, match="beacon reservation"):
+        d.uplink(b"too-close-to-beacon", 255)
+
+
+def test_radio_tunes_before_windows_and_holds_long_reception_across_rx2():
+    d = device("C")
+    tx = d.uplink(b"request", 1)
+    center = tx.end_time + 1
+    assert d.radio_state(center - d.window_tolerance - 0.0005).mode == "TUNING"
+    assert d.receive_slot(RX2, center) is None
+    # Receiving a long RX1 frame must keep the same tuning beyond the next window.
+    op = d.begin_receive(rx1(tx.profile), center, center + 1.5)
+    assert op is not None
+    assert d.radio_state(center + 1).profile == rx1(tx.profile)
+    assert d.receive_slot(RX2, center + 1) is None
+
+
+def test_clock_drift_moves_class_b_ping_windows_and_loss_returns_to_beacon_search():
+    d = device("B")
+    d.ping_acknowledged = True
+    d.clock_drift_ppm = 1000
+    d.receive(encode_beacon(128), BEACON, 128.0015)
+    network_slot = ping_slots(256, d.session.address, d.periodicity)[0]
+    predicted = d.beacon_start + (network_slot - d.beacon_start) / 1.001
+    assert d.receive_slot(PING, network_slot) is None
+    assert d.receive_slot(PING, predicted) == "PING"
+    assert d.radio_state(d.beacon_start + BEACONLESS_LIMIT).profile == BEACON
+
+
+def test_class_a_blocks_new_uplink_until_receive_windows_finish():
+    d = device("A")
+    tx = d.uplink(b"one", 1)
+    with pytest.raises(ValueError, match="windows"):
+        d.uplink(b"two", tx.end_time + 0.5)
+    assert d.up_counter == 1
+    d.uplink(b"two", tx.end_time + 2.1)
+    assert d.up_counter == 2
+
+
+def test_gateway_turnaround_blanks_rx_and_reserves_tx_gap():
+    radio = FakeRadio()
+    radio.capabilities = RadioCapabilities(transmit=True, timed_transmit=True, rx_to_tx=0.01, tx_to_rx=0.02)
+    gateway = Gateway(radio, lambda _: None)
+    tx = Transmission(bytes(17), RX2, 2)
+    gateway.schedule(tx)
+    assert not gateway.receive(ReceivedPacket(bytes(17), RadioProfile(), 1.995))
+    duration = RadioProfile().airtime(17)
+    assert not gateway.receive(ReceivedPacket(bytes(17), RadioProfile(), tx.end_time + 0.01 + duration))
+    assert gateway.receive(ReceivedPacket(bytes(17), RadioProfile(), tx.end_time + 0.03 + duration))
+    with pytest.raises(ScheduleError, match="COLLISION"):
+        gateway.schedule(replace(tx, start_time=tx.end_time + 0.025))
+    gateway.schedule(replace(tx, start_time=tx.end_time + 0.031))

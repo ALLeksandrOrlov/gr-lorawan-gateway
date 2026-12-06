@@ -45,7 +45,8 @@ documentation: 'Shared project PHY: BW125, CR4/5, sync word 0x34, 500 ksps.
   SF/mode/frequency are constructor settings: stop and restart after changing them.
 
   TX input is a PMT symbol containing hexadecimal bytes, e.g. pmt.intern("486900ff"). Use an even-length
-  hex string representing 1..255 bytes (exactly 17 for beacon mode). This block emits bursts including
+  hex string representing 2..255 uplink bytes, 1..255 downlink bytes, or exactly 17 beacon bytes.
+  Invalid messages are logged and discarded before entering native DSP blocks. This block emits bursts including
   trailing silence, not a continuously clocked hardware TX stream. Keep the message interval longer than
   the burst duration.
 

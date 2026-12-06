@@ -17,11 +17,29 @@ def soapy_module():
         ) from exc
 
 
+def native_kwargs(api, values):
+    """Build an explicit SWIG map; some bindings cannot convert a Python dict.
+
+    An unsupported implicit conversion can select a different overload instead
+    of reporting the offending argument. Keep device selection unambiguous.
+    """
+    constructor = getattr(api, "SoapySDRKwargs", None)
+    if constructor is None:
+        return values
+    result = constructor()
+    for key, value in values.items():
+        result[key] = value
+    return result
+
+
 def enumerate_devices(device_args=None):
-    return [dict(item) for item in soapy_module().Device.enumerate(device_args or {})]
+    api = soapy_module()
+    return [dict(item) for item in api.Device.enumerate(native_kwargs(api, device_args or {}))]
 
 
 class SoapySource:
+    """Collect a finite, contiguous IQ interval from one explicitly chosen SDR."""
+
     def __init__(self, config):
         # Construction/registration never opens hardware.
         self.config = config
@@ -33,7 +51,7 @@ class SoapySource:
         cfg = self.config
         if not cfg.device_args:
             raise BackendError("Select an SDR explicitly with sdr.device_args")
-        device = api.Device(cfg.device_args)
+        device = api.Device(native_kwargs(api, cfg.device_args))
         stream = None
         active = False
         try:
@@ -54,6 +72,7 @@ class SoapySource:
             active = True
             output = np.empty(samples, dtype=np.complex64)
             offset, start = 0, None
+            time_anchor = None
             while offset < samples:
                 count = min(16384, samples - offset)
                 result = device.readStream(
@@ -66,13 +85,25 @@ class SoapySource:
                 if result.flags & getattr(api, "SOAPY_SDR_END_ABRUPT", 0):
                     raise BackendError("Abrupt RX stream termination; recording discarded")
                 if result.flags & api.SOAPY_SDR_HAS_TIME:
+                    current_time = int(result.timeNs)
                     if offset == 0:
-                        start = int(result.timeNs)
-                    elif start is not None:
-                        expected = start + round(offset * 1e9 / rate)
-                        if abs(result.timeNs - expected) > max(2, 2e9 / rate):
+                        start = current_time
+                    if time_anchor is not None:
+                        anchor_offset, anchor_time = time_anchor
+                        expected = anchor_time + round((offset - anchor_offset) * 1e9 / rate)
+                        # timeNs is integer nanoseconds. Allow rounding, but do
+                        # not silently bridge missing samples in a recording.
+                        if abs(current_time - expected) > 2:
                             raise BackendError("Discontinuous RX timestamps; recording discarded")
+                    else:
+                        # Later timestamps still expose gaps when the first
+                        # read was untimed. They do not invent a start timestamp.
+                        time_anchor = (offset, current_time)
                 offset += result.ret
+                if offset < samples and result.flags & getattr(api, "SOAPY_SDR_END_BURST", 0):
+                    raise BackendError(
+                        "RX burst ended before the requested sample count; recording discarded"
+                    )
             return IQCapture(output, rate, center, start)
         finally:
             if stream is not None:

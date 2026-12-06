@@ -1,0 +1,229 @@
+options:
+  parameters:
+    id: lora_rx
+    title: LoRa receiver — working PHY
+    author: LoRaWAN Gateway contributors
+    generate_options: hb
+    output_language: python
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: prompt
+    catch_exceptions: 'True'
+    category: '[LoRaWAN Gateway]'
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: polarity
+  id: lwg_iq_polarity
+  parameters:
+    inverted: profile.inverted
+    minoutbuf: 16 * 2**profile.sf
+  states:
+    coordinate:
+    - 32
+    - 520
+    rotation: 0
+    state: enabled
+- name: sync
+  id: lwg_frame_sync
+  parameters:
+    center_freq: profile.frequency
+    bandwidth: profile.bandwidth
+    sf: profile.sf
+    impl_head: profile.beacon
+    sync_word: '[0x34]'
+    os_factor: '4'
+    preamb_len: profile.preamble
+  states:
+    coordinate:
+    - 300
+    - 520
+    rotation: 0
+    state: enabled
+- name: demod
+  id: lora_sdr_fft_demod
+  parameters:
+    soft_decoding: 'False'
+    max_log_approx: 'True'
+  states:
+    coordinate:
+    - 650
+    - 520
+    rotation: 0
+    state: enabled
+- name: gray
+  id: lora_sdr_gray_mapping
+  parameters:
+    soft_decoding: 'False'
+  states:
+    coordinate:
+    - 900
+    - 520
+    rotation: 0
+    state: enabled
+- name: deinterleave
+  id: lora_sdr_deinterleaver
+  parameters:
+    soft_decoding: 'False'
+  states:
+    coordinate:
+    - 1150
+    - 520
+    rotation: 0
+    state: enabled
+- name: hamming
+  id: lora_sdr_hamming_dec
+  parameters:
+    soft_decoding: 'False'
+  states:
+    coordinate:
+    - 1150
+    - 720
+    rotation: 0
+    state: enabled
+- name: header
+  id: lora_sdr_header_decoder
+  parameters:
+    impl_head: profile.beacon
+    cr: '1'
+    pay_len: 17 if profile.beacon else 255
+    has_crc: profile.crc
+    ldro: '2'
+    print_header: 'False'
+  states:
+    coordinate:
+    - 900
+    - 720
+    rotation: 0
+    state: enabled
+- name: dewhiten
+  id: lora_sdr_dewhitening
+  parameters: {}
+  states:
+    coordinate:
+    - 650
+    - 720
+    rotation: 0
+    state: enabled
+- name: crc
+  id: lora_sdr_crc_verif
+  parameters:
+    print_rx_msg: '0'
+    output_crc_check: 'False'
+  states:
+    coordinate:
+    - 400
+    - 720
+    rotation: 0
+    state: enabled
+- name: imports
+  id: import
+  parameters:
+    imports: from lorawan_gateway.radio import RadioProfile
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+- name: profile
+  id: parameter
+  parameters:
+    value: RadioProfile()
+    type: ''
+  states:
+    coordinate:
+    - 350
+    - 16
+    rotation: 0
+    state: enabled
+- name: iq
+  id: pad_source
+  parameters:
+    label: in
+    type: complex
+  states:
+    coordinate:
+    - 32
+    - 320
+    rotation: 0
+    state: enabled
+- name: bytes_out
+  id: pad_sink
+  parameters:
+    label: out
+    type: byte
+  states:
+    coordinate:
+    - 32
+    - 900
+    rotation: 0
+    state: enabled
+- name: timing_out
+  id: pad_sink
+  parameters:
+    label: timing
+    type: message
+    optional: 'True'
+  states:
+    coordinate:
+    - 400
+    - 320
+    rotation: 0
+    state: enabled
+connections:
+- - polarity
+  - '0'
+  - sync
+  - '0'
+- - sync
+  - '0'
+  - demod
+  - '0'
+- - demod
+  - '0'
+  - gray
+  - '0'
+- - gray
+  - '0'
+  - deinterleave
+  - '0'
+- - deinterleave
+  - '0'
+  - hamming
+  - '0'
+- - hamming
+  - '0'
+  - header
+  - '0'
+- - header
+  - '0'
+  - dewhiten
+  - '0'
+- - dewhiten
+  - '0'
+  - crc
+  - '0'
+- - header
+  - frame_info
+  - sync
+  - frame_info
+- - iq
+  - '0'
+  - polarity
+  - '0'
+- - crc
+  - '0'
+  - bytes_out
+  - '0'
+- - sync
+  - frame_timing
+  - timing_out
+  - in
+metadata:
+  file_format: 1
+  grc_version: 3.10.11.0

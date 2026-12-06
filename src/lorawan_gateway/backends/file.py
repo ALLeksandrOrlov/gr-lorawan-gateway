@@ -8,6 +8,8 @@ class FileSource:
         self.path = config.path
 
     def capture(self, samples):
+        if type(samples) is not int or samples <= 0:
+            raise ValueError("Sample count must be a positive integer")
         capture = IQCapture.load(self.path)
         if not 0 < samples <= len(capture.samples):
             raise ValueError("Requested sample count is outside the recording")

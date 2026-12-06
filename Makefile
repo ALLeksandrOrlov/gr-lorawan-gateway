@@ -2,12 +2,15 @@ PYTHON ?= .env/bin/python
 CARGO ?= $(if $(wildcard .env/bin/cargo),.env/bin/cargo,cargo)
 export PATH := $(CURDIR)/.env/bin:$(PATH)
 
-.PHONY: install codec phy test test-unit lint format demo build check companion grc-demo-data test-grc
+.PHONY: install codec modem phy test test-unit lint format demo build check companion grc-demo-data test-grc
 install:
-	$(PYTHON) -m pip install --no-build-isolation -e '.[dev]'
+	$(PYTHON) -m pip install --no-build-isolation -e '.[dev,system]'
 
 codec:
 	sh scripts/build_codec.sh
+
+modem:
+	sh scripts/build_modem.sh
 
 phy:
 	sh scripts/build_phy.sh
@@ -16,7 +19,7 @@ test:
 	$(PYTHON) -m pytest -q
 
 test-unit:
-	$(PYTHON) -m pytest -q --ignore=tests/test_phy.py --ignore=tests/test_grc.py
+	$(PYTHON) -m pytest -q --without-dsp -m "not radio"
 
 test-grc:
 	QT_QPA_PLATFORM=offscreen $(PYTHON) -m pytest -q tests/test_grc.py

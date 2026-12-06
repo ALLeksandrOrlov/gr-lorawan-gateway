@@ -1,0 +1,63 @@
+id: lwg_frame_sync
+label: LoRa Frame Sync + Timing
+category: '[LoRaWAN Gateway]'
+flags:
+- python
+parameters:
+- id: center_freq
+  label: Center_freq
+  dtype: int
+- id: bandwidth
+  label: Bandwidth
+  dtype: int
+- id: sf
+  label: Sf
+  dtype: int
+- id: impl_head
+  label: Impl_head
+  dtype: bool
+- id: sync_word
+  label: Sync word
+  dtype: int_vector
+  default: '[0x34]'
+  hide: part
+- id: preamb_len
+  label: Preamble_len
+  dtype: int
+  default: 8
+  hide: part
+- id: os_factor
+  label: os_factor
+  dtype: int
+  default: 4
+- id: show_log_port
+  dtype: enum
+  options:
+  - 'True'
+  - 'False'
+  hide: part
+  default: 'False'
+inputs:
+- domain: stream
+  dtype: complex
+- domain: message
+  id: frame_info
+outputs:
+- domain: stream
+  dtype: complex
+- domain: stream
+  label: log
+  dtype: float
+  optional: 1
+  hide: ${False if str(show_log_port)=='True' else True}
+- domain: message
+  id: frame_timing
+  optional: true
+templates:
+  imports: import gnuradio.lora_sdr as lora_sdr
+  make: lora_sdr.frame_sync(${center_freq}, ${bandwidth}, ${sf}, ${impl_head}, ${sync_word},
+    ${os_factor},${preamb_len})
+documentation: Upstream gr-lora_sdr frame_sync with the project sample-timing patch.
+  The frame_timing message reports boundaries in input samples. Connect header_decoder.frame_info
+  back to frame_info.
+file_format: 1

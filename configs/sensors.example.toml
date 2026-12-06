@@ -1,0 +1,31 @@
+# DongLoRa radios carry raw LoRa frames. RadioLib and both sensor applications
+# run on the computer, with one process and state directory per device.
+[fleet]
+state_directory = "../results/modem/state"
+journal = "../results/modem/events.jsonl"
+initial_quiet_seconds = 30
+command_timeout_seconds = 30
+
+[[devices]]
+name = "temperature"
+port = "/dev/cu.usbserial-0001"
+port_env = "LWG_NODE1_PORT"
+dev_eui = "0000000000000001"
+model = "temperature"
+activation = "resume"
+device_class = "A"
+interval_seconds = 30
+phase_seconds = 0
+seed = 1
+
+[[devices]]
+name = "water-meter"
+port = "/dev/cu.usbserial-3"
+port_env = "LWG_NODE2_PORT"
+dev_eui = "0000000000000002"
+model = "counter"
+activation = "resume"
+device_class = "A"
+interval_seconds = 30
+phase_seconds = 15
+seed = 2

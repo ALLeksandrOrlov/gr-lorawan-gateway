@@ -1,0 +1,10 @@
+# Finite RX recording. The live hardware gateway has an explicit host-timing opt-in.
+[sdr]
+backend = "soapy"
+sample_rate = 8000000
+center_frequency = 869000000
+channel = 0
+
+[sdr.device_args]
+driver = "hackrf"
+# serial = "..."  # Select the value reported by `lorawan-gateway devices`.

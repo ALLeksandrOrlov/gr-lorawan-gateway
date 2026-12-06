@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "captured_on": "2026-11-03",
+  "capture_date_timezone": "Europe/Moscow",
+  "transmitter": {
+    "board": "Heltec WiFi LoRa 32 V3",
+    "radio": "Semtech SX1262",
+    "firmware": "firmware/heltec-v3",
+    "library": "RadioLib 7.8.1",
+    "configured_power_dbm": 2
+  },
+  "receiver": {
+    "radio": "HackRF One",
+    "driver": "SoapyHackRF",
+    "sample_rate": 8000000.0,
+    "center_frequency": 869000000.0,
+    "hardware_timestamps": false
+  },
+  "profile": {
+    "frequency": 868900000,
+    "sf": 7,
+    "bandwidth": 125000,
+    "coding_rate": "4/5",
+    "preamble_symbols": 8,
+    "sync_word": "0x34",
+    "explicit_header": true,
+    "payload_crc": true,
+    "inverted_iq": false
+  },
+  "expected_payload_hex": "5048592d696e646570656e64656e7400ff",
+  "expectation_source": "Predeclared payload_hex in hardware-phy-smoke report, used to construct PHY_TX before receiving IQ; not receiver output",
+  "source_capture": {
+    "path": "results/hardware/phy-first/uplink.npz",
+    "sha256": "b37273f1826fede31713e4de7264826d8ba0a0f50c558f5090102a3c1d798f90",
+    "sample_count": 16000000
+  },
+  "source_report": {
+    "path": "results/hardware/phy-first/report.json",
+    "sha256": "86e72794343151a19699b208fb8952a42adcbbbf35c0faa93a3a96f7675d8492"
+  },
+  "crop": {
+    "first_sample_inclusive": 480000,
+    "last_sample_exclusive": 1024000,
+    "sample_count": 544000,
+    "processing": "Exact complex64 sample slice; no resampling, gain adjustment, filtering or synthetic samples"
+  },
+  "fixture": {
+    "path": "uplink.npz",
+    "sha256": "290d701c9ad6b016f88c94ee235adb6d047226ade2ba7ed9f29c8a7b7706a4aa"
+  }
+}

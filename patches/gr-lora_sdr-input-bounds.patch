@@ -1,0 +1,74 @@
+--- a/lib/frame_sync_impl.cc
++++ b/lib/frame_sync_impl.cc
+@@ -117,9 +117,22 @@
+             int ret_val = (int)(number > 0 ? int(number + 0.5) : std::ceil(number - 0.5));
+             return ret_val;
+         }
++        int frame_sync_impl::required_input_items() const
++        {
++            int required = m_os_factor * (m_number_of_bins + 2);
++            if (m_state == SYNC && symbol_cnt == NET_ID1)
++            {
++                // The oversampled preamble copy starts after the coarse
++                // alignment offset and can extend into the following symbol.
++                required = std::max(required, static_cast<int>(m_samples_per_symbol) +
++                    m_os_factor / 2 + k_hat * m_os_factor);
++            }
++            return required;
++        }
++
+         void frame_sync_impl::forecast(int noutput_items, gr_vector_int &ninput_items_required)
+         {
+-            ninput_items_required[0] = (m_os_factor * (m_number_of_bins + 2));
++            ninput_items_required[0] = required_input_items();
+         }
+ 
+         float frame_sync_impl::estimate_CFO_frac(gr_complex *samples)
+@@ -497,6 +510,12 @@
+                 }
+             }
+ 
++            // A changed SF tag can increase the requirement after forecast.
++            // Never inspect samples that the scheduler has not supplied.
++            if (ninput_items[0] < required_input_items() ||
++                static_cast<uint32_t>(noutput_items) < m_number_of_bins)
++                return 0;
++
+             // downsampling
+             for (uint32_t ii = 0; ii < m_number_of_bins; ii++)
+                 in_down[ii] = in[(int)(m_os_factor / 2 + m_os_factor * ii - my_roundf(m_sto_frac * m_os_factor))];
+@@ -533,7 +552,14 @@
+                     symbol_cnt = 0;
+                     cfo_frac_sto_frac_est = false;
+                     k_hat = most_frequent(&preamb_up_vals[0], preamb_up_vals.size());
+-                    memcpy(&net_id_samp[0], &in[int(0.75 * m_samples_per_symbol - k_hat * m_os_factor)], sizeof(gr_complex) * 0.25 * m_samples_per_symbol);
++                    // Retain the quarter-symbol immediately before the newly
++                    // aligned input pointer. It may begin before this work
++                    // call's input, but is already present in the consecutive
++                    // raw preamble symbols, each copied starting at os / 2.
++                    const int prefix_offset = (m_n_up_req - 1) * m_samples_per_symbol +
++                        3 * m_samples_per_symbol / 4 - k_hat * m_os_factor - m_os_factor / 2;
++                    memcpy(&net_id_samp[0], &preamble_raw_up[prefix_offset],
++                        sizeof(gr_complex) * (m_samples_per_symbol / 4));
+ 
+                     // perform the coarse synchronization
+                     items_to_consume = m_os_factor * ((int)(m_number_of_bins - k_hat));
+@@ -568,7 +594,7 @@
+                 {
+                     if (bin_idx == 0 || bin_idx == 1 || (uint32_t)bin_idx == m_number_of_bins - 1)
+                     { // look for additional upchirps. Won't work if network identifier 1 equals 2^sf-1, 0 or 1!
+-                        memcpy(&net_id_samp[0], &in[(int)0.75 * m_samples_per_symbol], sizeof(gr_complex) * 0.25 * m_samples_per_symbol);
++                        memcpy(&net_id_samp[0], &in[3 * m_samples_per_symbol / 4], sizeof(gr_complex) * 0.25 * m_samples_per_symbol);
+                         if (additional_upchirps >= 3)
+                         {
+                             std::rotate(preamble_raw_up.begin(), preamble_raw_up.begin() + m_samples_per_symbol, preamble_raw_up.end());
+--- a/lib/frame_sync_impl.h
++++ b/lib/frame_sync_impl.h
+@@ -114,6 +114,7 @@
+ #endif
+       // std::ofstream start_off_file;
+       // std::ofstream netid_file;
++      int required_input_items() const;
+       int my_roundf(float number);
+       
+       /**
