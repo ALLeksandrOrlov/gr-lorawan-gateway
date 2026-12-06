@@ -46,11 +46,17 @@ jobs:
         shell: bash -el {0}
         run: |
           sh scripts/build_codec.sh
+          sh scripts/build_modem.sh
           LORAWAN_ENV_PREFIX="$CONDA_PREFIX" sh scripts/build_phy.sh
           python -m pip install --no-build-isolation -e '.[dev,system]'
       - name: Exercise GNU Radio, Companion, and all device classes
         shell: bash -el {0}
         run: |
+          # The full suite creates thousands of DSP buffers in one process.
+          # This limit belongs to the ephemeral runner, not to the gateway host.
+          sudo sysctl -w kernel.shmmni=32768
+          # Native contract executables also need conda's transitive libraries.
+          export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
           QT_QPA_PLATFORM=offscreen python -m pytest -q
           python -m lorawan_gateway simulate --config configs/lab-noisy.toml
       - uses: actions/upload-artifact@v4
