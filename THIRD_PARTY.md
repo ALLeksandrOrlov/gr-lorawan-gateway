@@ -21,7 +21,7 @@ container images additionally contain the software supplied by their base images
 Redis 7.4.2 uses the upstream source-available dual license shown above; it is
 not distributed under the older Redis BSD license. The server deployment follows
 the public [ChirpStack Docker example](https://github.com/chirpstack/chirpstack-docker)
-with project-specific RU864 configuration and separately built configuration images.
+with project-specific RU864 configuration mounted into the official images.
 No ChirpStack server source is copied into this Python package.
 
 The generated API also depends on Protocol Buffers and Google API packages.
@@ -31,8 +31,10 @@ gRPC and Protobuf runtimes declared by its generated modules.
 
 ## Signal processing and endpoint firmware
 
-**GNU Radio 3.10.11** is [GPL-3.0-or-later](https://github.com/gnuradio/gnuradio).
-It supplies the signal-processing runtime and GNU Radio Companion.
+**GNU Radio** is [GPL-3.0-or-later](https://github.com/gnuradio/gnuradio).
+It supplies the signal-processing runtime and GNU Radio Companion. The published
+gateway image uses Debian's package (3.10.5.1-3 in the verified image); the local
+development environment uses 3.10.11.
 
 **gr-lora_sdr**, EPFL / Joachim Tapparel and contributors, provides the LoRa PHY.
 The project pins upstream commit `fbbf6ea6684d00363096929c7ef015cabcfaeb6d` from
