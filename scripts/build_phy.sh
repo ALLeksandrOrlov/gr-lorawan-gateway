@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 project_root="$PWD"
 env_prefix="${LORAWAN_ENV_PREFIX:-$project_root/.env}"
 if [ ! -x "$env_prefix/bin/python" ] || [ ! -d "$env_prefix/conda-meta" ]; then
-    printf '%s\n' "Create the conda environment from environment.yml first: $env_prefix" >&2
+    printf '%s\n' "Create the conda environment from development/environment.yml first: $env_prefix" >&2
     exit 1
 fi
 # Conda supplies the libraries and CMake; macOS supplies the compiler and SDK.
@@ -24,7 +24,7 @@ if [ ! -d "$source_dir" ]; then
     curl -L --fail "https://github.com/tapparelj/gr-lora_sdr/archive/$revision.tar.gz" -o "$archive"
     tar -xzf "$archive" -C "$project_root/.tools"
 fi
-for patch_file in patches/gr-lora_sdr-*.patch; do
+for patch_file in native/phy/patches/gr-lora_sdr-*.patch; do
     # Disable patch's direction guessing: a reverse probe must fail on a clean
     # source tree, so success means this change really is already installed.
     if ! patch -f -R -p1 --dry-run -d "$source_dir" < "$patch_file" >/dev/null 2>&1; then

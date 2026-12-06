@@ -38,8 +38,8 @@ def installation(tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     shutil.copyfile(INSTALLER, scripts / "build_phy.sh")
-    patches = tmp_path / "patches"
-    patches.mkdir()
+    patches = tmp_path / "native/phy/patches"
+    patches.mkdir(parents=True)
     (patches / "gr-lora_sdr-test.patch").write_text(PATCH)
     source = tmp_path / f".tools/gr-lora_sdr-{REVISION}"
     source.mkdir(parents=True)

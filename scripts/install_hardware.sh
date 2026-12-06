@@ -8,7 +8,7 @@ env_prefix="${LORAWAN_ENV_PREFIX:-$project_root/.env}"
 tools_dir="$project_root/.tools"
 
 if [ ! -x "$env_prefix/bin/python" ] || [ ! -d "$env_prefix/conda-meta" ]; then
-    printf '%s\n' "Create the conda environment from environment.yml first: $env_prefix" >&2
+    printf '%s\n' "Create the conda environment from development/environment.yml first: $env_prefix" >&2
     exit 1
 fi
 if [ "$(uname -s)" = Darwin ]; then

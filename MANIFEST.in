@@ -1,12 +1,12 @@
-include LICENSE THIRD_PARTY.md README.md Makefile environment.yml conda-osx-arm64.lock
+include LICENSE THIRD_PARTY.md README.md Makefile development/environment.yml development/conda-osx-arm64.lock
 include .dockerignore
 recursive-include deployment *.yaml *.toml *.conf *.sql
-include docker/Dockerfile
+include deployment/Dockerfile
 recursive-include configs *.toml
 recursive-include scripts *.sh *.py
 global-exclude credentials.local.h
 global-exclude *.private.toml *.local.toml secrets*.toml
-recursive-include patches *.patch
+recursive-include native/phy/patches *.patch
 recursive-include tests *.py
 recursive-include tests/fixtures *.npz *.json
 include native/codec/Cargo.toml native/codec/Cargo.lock
@@ -14,4 +14,5 @@ recursive-include native/codec/src *.rs
 recursive-include native/modem *.cpp *.h CMakeLists.txt
 
 recursive-include LICENSES *.txt
-recursive-include assets *.jpg *.js
+recursive-include assets *.jpg
+recursive-include deployment/chirpstack *.js

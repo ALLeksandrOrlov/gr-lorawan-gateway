@@ -48,7 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl patch cmake ninja-build g++ pkg-config \
     gnuradio-dev python3-numpy python3-packaging python3-pygccxml \
     && rm -rf /var/lib/apt/lists/*
-COPY patches ./patches
+COPY native/phy/patches ./patches
 RUN curl --fail --location --retry 3 \
       "https://github.com/tapparelj/gr-lora_sdr/archive/${LORA_REVISION}.tar.gz" \
       --output /tmp/lora.tar.gz \
@@ -95,7 +95,7 @@ COPY --from=gateway-app /usr/local /usr/local
 COPY --from=gateway-app /app /app
 COPY --from=phy-build /opt/lora-sdr /opt/lora-sdr
 COPY --from=phy-build /src/lora /usr/local/share/gr-lora-sdr/source
-COPY patches /usr/local/share/gr-lora-sdr/patches
+COPY native/phy/patches /usr/local/share/gr-lora-sdr/patches
 RUN find /opt/lora-sdr/lib -name 'libgnuradio-lora_sdr.so' -printf '%h\n' \
       > /etc/ld.so.conf.d/gr-lora-sdr.conf \
     && ldconfig \

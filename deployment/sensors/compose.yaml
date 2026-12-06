@@ -7,7 +7,7 @@ services:
     image: gr-lorawan/app:local
     build:
       context: ../..
-      dockerfile: docker/Dockerfile
+      dockerfile: deployment/Dockerfile
       target: app
     command:
       - sensors

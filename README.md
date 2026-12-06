@@ -205,7 +205,7 @@ Once reception is working, configure the built-in temperature charts:
 1. Open **Payload codec** in the device profile and install the manufacturer's
    decoder. For this project's emulator, select **JavaScript functions** and
    replace the entire example in the editor with
-   [temperature-codec.js](assets/temperature-codec.js), then click **Submit**.
+   [temperature-codec.js](deployment/chirpstack/temperature-codec.js), then click **Submit**.
    This file supports only the emulator's payload format.
 2. Wait for a new message. For the emulator, **Events → up → object** will
    contain `temperature` and `unit`. A manufacturer's decoder may use different

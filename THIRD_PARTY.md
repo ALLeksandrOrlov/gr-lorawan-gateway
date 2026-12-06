@@ -40,7 +40,7 @@ development environment uses 3.10.11.
 The project pins upstream commit `fbbf6ea6684d00363096929c7ef015cabcfaeb6d` from
 [tapparelj/gr-lora_sdr](https://github.com/tapparelj/gr-lora_sdr). Its license is
 GPL-3.0; individual generated files identify GPL-3.0-or-later. The local patches
-in `patches/` are GPL-3.0-or-later modifications of that source. Source downloads
+in `native/phy/patches/` are GPL-3.0-or-later modifications of that source. Source downloads
 retain the upstream license. The gateway container keeps the source and patches
 under `/usr/local/share/gr-lora-sdr/`.
 

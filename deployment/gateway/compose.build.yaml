@@ -5,5 +5,5 @@ services:
     pull_policy: build
     build:
       context: ../..
-      dockerfile: docker/Dockerfile
+      dockerfile: deployment/Dockerfile
       target: gateway
